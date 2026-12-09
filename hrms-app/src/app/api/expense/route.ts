@@ -1,0 +1,101 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { requireSession, recordAudit } from "@/lib/auth";
+
+export async function GET() {
+  try {
+    const session = await requireSession();
+    const isApprover = ["MANAGER", "FINANCE_ADMIN", "SYS_ADMIN"].includes(session.role);
+
+    const [travelRequests, expenseClaims] = await Promise.all([
+      prisma.travelRequest.findMany({
+        where: isApprover ? {} : { employeeId: session.employeeId },
+        include: { employee: { select: { firstName: true, lastName: true } } },
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.expenseClaim.findMany({
+        where: isApprover ? {} : { employeeId: session.employeeId },
+        include: { lines: true, employee: { select: { firstName: true, lastName: true } } },
+        orderBy: { submittedAt: "desc" },
+      }),
+    ]);
+
+    return NextResponse.json({ travelRequests, expenseClaims });
+  } catch (e: unknown) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : "ERROR" }, { status: 401 });
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    const session = await requireSession();
+    if (!session.employeeId) return NextResponse.json({ error: "No employee profile" }, { status: 400 });
+    const body = await req.json();
+
+    if (body.kind === "TRAVEL") {
+      const tr = await prisma.travelRequest.create({
+        data: {
+          employeeId: session.employeeId,
+          purpose: body.purpose,
+          destination: body.destination,
+          startDate: new Date(body.startDate),
+          endDate: new Date(body.endDate),
+          estimatedAmount: Number(body.estimatedAmount),
+          currency: body.currency || "USD",
+          costCenter: body.costCenter || "CC-ENG-01",
+        },
+      });
+      return NextResponse.json({ travelRequest: tr }, { status: 201 });
+    }
+
+    const amount = Number(body.amount);
+    const policyFlags = amount > 500 ? "EXCEEDS_SINGLE_RECEIPT_THRESHOLD" : null;
+    const claimNumber = `EXP-${Date.now().toString().slice(-6)}`;
+
+    const claim = await prisma.expenseClaim.create({
+      data: {
+        employeeId: session.employeeId,
+        claimNumber,
+        currency: body.currency || "USD",
+        totalAmount: amount,
+        policyFlags,
+        lines: {
+          create: [
+            {
+              expenseDate: new Date(body.expenseDate || Date.now()),
+              category: body.category || "TRAVEL",
+              merchant: body.merchant || "Vendor",
+              amount,
+              receiptName: body.receiptName || "receipt.pdf",
+              receiptHash: `${body.merchant}-${amount}-${body.expenseDate}`,
+            },
+          ],
+        },
+      },
+      include: { lines: true },
+    });
+
+    await recordAudit(session.email, "EXPENSE_CLAIM_SUBMITTED", "ExpenseClaim", claim.id, { amount, policyFlags });
+    return NextResponse.json({ claim }, { status: 201 });
+  } catch (e: unknown) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : "ERROR" }, { status: 500 });
+  }
+}
+
+export async function PATCH(req: Request) {
+  try {
+    const session = await requireSession(["MANAGER", "FINANCE_ADMIN", "SYS_ADMIN"]);
+    const { kind, id, decision } = await req.json();
+
+    if (kind === "TRAVEL") {
+      const updated = await prisma.travelRequest.update({ where: { id }, data: { status: decision } });
+      return NextResponse.json({ travelRequest: updated });
+    }
+
+    const updated = await prisma.expenseClaim.update({ where: { id }, data: { status: decision } });
+    await recordAudit(session.email, `EXPENSE_${decision}`, "ExpenseClaim", id);
+    return NextResponse.json({ claim: updated });
+  } catch (e: unknown) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : "ERROR" }, { status: 500 });
+  }
+}

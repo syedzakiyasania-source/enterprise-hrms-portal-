@@ -1,0 +1,593 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  email        String    @unique
+  passwordHash String
+  role         String    @default("EMPLOYEE")
+  status       String    @default("ACTIVE")
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  employee     Employee?
+}
+
+model LegalEntity {
+  id          String       @id @default(auto()) @map("_id") @db.ObjectId
+  code        String       @unique
+  name        String
+  countryCode String       @default("US")
+  timezone    String       @default("UTC")
+  departments Department[]
+  locations   Location[]
+  employees   Employee[]
+  holidays    Holiday[]
+  shifts      Shift[]
+}
+
+model Department {
+  id            String      @id @default(auto()) @map("_id") @db.ObjectId
+  legalEntityId String      @db.ObjectId
+  legalEntity   LegalEntity @relation(fields: [legalEntityId], references: [id])
+  parentId      String?     @db.ObjectId
+  code          String
+  name          String
+  active        Boolean     @default(true)
+  employees     Employee[]
+  positions     Position[]
+}
+
+model Location {
+  id            String      @id @default(auto()) @map("_id") @db.ObjectId
+  legalEntityId String      @db.ObjectId
+  legalEntity   LegalEntity @relation(fields: [legalEntityId], references: [id])
+  code          String
+  name          String
+  address       String?
+  latitude      Float?
+  longitude     Float?
+  timezone      String      @default("UTC")
+  employees     Employee[]
+  geofences     Geofence[]
+}
+
+model Position {
+  id             String     @id @default(auto()) @map("_id") @db.ObjectId
+  departmentId   String     @db.ObjectId
+  department     Department @relation(fields: [departmentId], references: [id])
+  code           String
+  title          String
+  headcountLimit Int        @default(1)
+  active         Boolean    @default(true)
+}
+
+model Employee {
+  id                String            @id @default(auto()) @map("_id") @db.ObjectId
+  employeeNumber    String            @unique
+  userId            String?           @unique @db.ObjectId
+  user              User?             @relation(fields: [userId], references: [id])
+  firstName         String
+  lastName          String
+  email             String            @unique
+  phone             String?
+  designation       String
+  legalEntityId     String            @db.ObjectId
+  legalEntity       LegalEntity       @relation(fields: [legalEntityId], references: [id])
+  departmentId      String            @db.ObjectId
+  department        Department        @relation(fields: [departmentId], references: [id])
+  locationId        String            @db.ObjectId
+  location          Location          @relation(fields: [locationId], references: [id])
+  managerId         String?           @db.ObjectId
+  manager           Employee?         @relation("ManagerReports", fields: [managerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reports           Employee[]        @relation("ManagerReports")
+  employmentStatus  String            @default("ACTIVE")
+  hireDate          DateTime
+  emergencyContact  String?
+  bankAccountLast4  String?
+  taxIdMasked       String?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  onboarding        OnboardingRecord?
+  invitations       InvitationLog[]
+  leaveBalances     LeaveBalance[]
+  leaveRequests     LeaveRequest[]
+  compOffs          CompOffRecord[]
+  wfhRequests       WfhRequest[]
+  shiftAssignments  ShiftAssignment[]
+  attendanceEvents  AttendanceEvent[]
+  dailyAttendance   DailyAttendance[]
+  regularizations   RegularizationRequest[]
+  taxDeclarations   TaxDeclaration[]
+  taxComputations   TaxComputationRun[]
+  annualStatements  AnnualStatement[]
+  salaryDocuments   SalaryDocument[]
+  travelRequests    TravelRequest[]
+  expenseClaims     ExpenseClaim[]
+  objectives        Objective[]
+  reviewsAsSubject  PerformanceReview[] @relation("SubjectReviews")
+  reviewsAsReviewer PerformanceReview[] @relation("ReviewerReviews")
+  feedbackGiven     Feedback[]          @relation("FeedbackFrom")
+  feedbackReceived  Feedback[]          @relation("FeedbackTo")
+  enrollments       Enrollment[]
+  certificates      Certificate[]
+  recognitionsSent  Recognition[]       @relation("RecognitionFrom")
+  recognitionsRecv  Recognition[]       @relation("RecognitionTo")
+  redemptions       RewardRedemption[]
+  ticketsRequested  Ticket[]            @relation("TicketRequester")
+  ticketsAssigned   Ticket[]            @relation("TicketAssignee")
+}
+
+model OnboardingRecord {
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  employeeId  String    @unique @db.ObjectId
+  employee    Employee  @relation(fields: [employeeId], references: [id])
+  status      String    @default("INVITATION_SENT")
+  tasksJson   String
+  invitedAt   DateTime?
+  completedAt DateTime?
+  updatedAt   DateTime  @updatedAt
+}
+
+model InvitationLog {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  employeeId    String   @db.ObjectId
+  employee      Employee @relation(fields: [employeeId], references: [id])
+  token         String   @unique
+  expiresAt     DateTime
+  revoked       Boolean  @default(false)
+  sentBy        String
+  reason        String
+  correlationId String
+  sentAt        DateTime @default(now())
+}
+
+model LeaveType {
+  id        String         @id @default(auto()) @map("_id") @db.ObjectId
+  code      String         @unique
+  name      String
+  annualMax Float          @default(20)
+  paid      Boolean        @default(true)
+  balances  LeaveBalance[]
+  requests  LeaveRequest[]
+}
+
+model LeaveBalance {
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  employeeId  String    @db.ObjectId
+  employee    Employee  @relation(fields: [employeeId], references: [id])
+  leaveTypeId String    @db.ObjectId
+  leaveType   LeaveType @relation(fields: [leaveTypeId], references: [id])
+  available   Float     @default(0)
+  pending     Float     @default(0)
+  used        Float     @default(0)
+  @@unique([employeeId, leaveTypeId])
+}
+
+model LeaveRequest {
+  id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  employeeId   String    @db.ObjectId
+  employee     Employee  @relation(fields: [employeeId], references: [id])
+  leaveTypeId  String    @db.ObjectId
+  leaveType    LeaveType @relation(fields: [leaveTypeId], references: [id])
+  startDate    DateTime
+  endDate      DateTime
+  days         Float
+  partialDay   String?
+  reason       String
+  status       String    @default("PENDING")
+  approverNote String?
+  createdAt    DateTime  @default(now())
+}
+
+model Holiday {
+  id            String      @id @default(auto()) @map("_id") @db.ObjectId
+  legalEntityId String      @db.ObjectId
+  legalEntity   LegalEntity @relation(fields: [legalEntityId], references: [id])
+  date          DateTime
+  name          String
+  holidayType   String      @default("PUBLIC")
+}
+
+model CompOffRecord {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  employeeId String   @db.ObjectId
+  employee   Employee @relation(fields: [employeeId], references: [id])
+  earnedDate DateTime
+  expiresOn  DateTime
+  days       Float
+  reason     String
+  status     String   @default("PENDING")
+  createdAt  DateTime @default(now())
+}
+
+model WfhRequest {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  employeeId   String   @db.ObjectId
+  employee     Employee @relation(fields: [employeeId], references: [id])
+  startDate    DateTime
+  endDate      DateTime
+  workLocation String?
+  reason       String
+  status       String   @default("PENDING")
+  createdAt    DateTime @default(now())
+}
+
+model Shift {
+  id              String            @id @default(auto()) @map("_id") @db.ObjectId
+  legalEntityId   String            @db.ObjectId
+  legalEntity     LegalEntity       @relation(fields: [legalEntityId], references: [id])
+  code            String            @unique
+  name            String
+  startTime       String
+  endTime         String
+  graceMinutes    Int               @default(15)
+  crossesMidnight Boolean           @default(false)
+  assignments     ShiftAssignment[]
+}
+
+model ShiftAssignment {
+  id            String    @id @default(auto()) @map("_id") @db.ObjectId
+  employeeId    String    @db.ObjectId
+  employee      Employee  @relation(fields: [employeeId], references: [id])
+  shiftId       String    @db.ObjectId
+  shift         Shift     @relation(fields: [shiftId], references: [id])
+  effectiveFrom DateTime
+  effectiveTo   DateTime?
+}
+
+model Geofence {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  locationId String   @db.ObjectId
+  location   Location @relation(fields: [locationId], references: [id])
+  name       String
+  centerLat  Float
+  centerLon  Float
+  radiusM    Int      @default(200)
+  active     Boolean  @default(true)
+}
+
+model AttendanceEvent {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  employeeId     String   @db.ObjectId
+  employee       Employee @relation(fields: [employeeId], references: [id])
+  eventType      String
+  serverTime     DateTime @default(now())
+  clientTime     DateTime
+  latitude       Float?
+  longitude      Float?
+  accuracyM      Float?
+  geofenceResult String   @default("NOT_APPLICABLE")
+  selfieDataUrl  String?
+  idempotencyKey String   @unique
+}
+
+model DailyAttendance {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  employeeId    String   @db.ObjectId
+  employee      Employee @relation(fields: [employeeId], references: [id])
+  workDate      DateTime
+  firstIn       DateTime?
+  lastOut       DateTime?
+  workedMinutes Int      @default(0)
+  status        String   @default("PRESENT")
+  @@unique([employeeId, workDate])
+}
+
+model RegularizationRequest {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  employeeId  String   @db.ObjectId
+  employee    Employee @relation(fields: [employeeId], references: [id])
+  workDate    DateTime
+  proposedIn  String
+  proposedOut String
+  reason      String
+  status      String   @default("PENDING")
+  createdAt   DateTime @default(now())
+}
+
+model TaxDeclaration {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  employeeId  String   @db.ObjectId
+  employee    Employee @relation(fields: [employeeId], references: [id])
+  taxYear     String
+  regime      String   @default("NEW")
+  itemsJson   String
+  status      String   @default("SUBMITTED")
+  submittedAt DateTime @default(now())
+}
+
+model TaxComputationRun {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  employeeId      String   @db.ObjectId
+  employee        Employee @relation(fields: [employeeId], references: [id])
+  taxYear         String
+  grossIncome     Float
+  totalDeductions Float
+  taxableIncome   Float
+  taxPayable      Float
+  configVersion   String   @default("v2026.1")
+  runAt           DateTime @default(now())
+}
+
+model AnnualStatement {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  employeeId  String   @db.ObjectId
+  employee    Employee @relation(fields: [employeeId], references: [id])
+  taxYear     String
+  title       String
+  summaryJson String
+  generatedAt DateTime @default(now())
+}
+
+model SalaryDocument {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  employeeId    String   @db.ObjectId
+  employee      Employee @relation(fields: [employeeId], references: [id])
+  docType       String
+  title         String
+  effectiveDate DateTime
+  annualCtc     Float
+  breakdownJson String
+  issuedAt      DateTime @default(now())
+}
+
+model TravelRequest {
+  id              String         @id @default(auto()) @map("_id") @db.ObjectId
+  employeeId      String         @db.ObjectId
+  employee        Employee       @relation(fields: [employeeId], references: [id])
+  purpose         String
+  destination     String
+  startDate       DateTime
+  endDate         DateTime
+  estimatedAmount Float
+  currency        String         @default("USD")
+  costCenter      String
+  status          String         @default("PENDING")
+  createdAt       DateTime       @default(now())
+  expenseClaims   ExpenseClaim[]
+}
+
+model ExpenseClaim {
+  id              String         @id @default(auto()) @map("_id") @db.ObjectId
+  employeeId      String         @db.ObjectId
+  employee        Employee       @relation(fields: [employeeId], references: [id])
+  travelRequestId String?        @db.ObjectId
+  travelRequest   TravelRequest? @relation(fields: [travelRequestId], references: [id])
+  claimNumber     String         @unique
+  currency        String         @default("USD")
+  totalAmount     Float
+  status          String         @default("SUBMITTED")
+  policyFlags     String?
+  submittedAt     DateTime       @default(now())
+  lines           ExpenseLine[]
+}
+
+model ExpenseLine {
+  id          String       @id @default(auto()) @map("_id") @db.ObjectId
+  claimId     String       @db.ObjectId
+  claim       ExpenseClaim @relation(fields: [claimId], references: [id])
+  expenseDate DateTime
+  category    String
+  merchant    String
+  amount      Float
+  receiptName String?
+  receiptHash String?
+}
+
+model ReviewCycle {
+  id         String              @id @default(auto()) @map("_id") @db.ObjectId
+  name       String
+  cycleType  String
+  startDate  DateTime
+  endDate    DateTime
+  status     String              @default("ACTIVE")
+  objectives Objective[]
+  reviews    PerformanceReview[]
+}
+
+model Objective {
+  id          String      @id @default(auto()) @map("_id") @db.ObjectId
+  cycleId     String      @db.ObjectId
+  cycle       ReviewCycle @relation(fields: [cycleId], references: [id])
+  employeeId  String      @db.ObjectId
+  employee    Employee    @relation(fields: [employeeId], references: [id])
+  title       String
+  description String?
+  weight      Float       @default(25)
+  progress    Float       @default(0)
+  status      String      @default("IN_PROGRESS")
+  keyResults  KeyResult[]
+}
+
+model KeyResult {
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  objectiveId String    @db.ObjectId
+  objective   Objective @relation(fields: [objectiveId], references: [id])
+  title       String
+  targetValue Float
+  actualValue Float     @default(0)
+  unit        String    @default("%")
+}
+
+model Feedback {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  fromEmployeeId String   @db.ObjectId
+  fromEmployee   Employee @relation("FeedbackFrom", fields: [fromEmployeeId], references: [id])
+  toEmployeeId   String   @db.ObjectId
+  toEmployee     Employee @relation("FeedbackTo", fields: [toEmployeeId], references: [id])
+  visibility     String   @default("PUBLIC")
+  content        String
+  createdAt      DateTime @default(now())
+}
+
+model PerformanceReview {
+  id          String      @id @default(auto()) @map("_id") @db.ObjectId
+  cycleId     String      @db.ObjectId
+  cycle       ReviewCycle @relation(fields: [cycleId], references: [id])
+  subjectId   String      @db.ObjectId
+  subject     Employee    @relation("SubjectReviews", fields: [subjectId], references: [id])
+  reviewerId  String      @db.ObjectId
+  reviewer    Employee    @relation("ReviewerReviews", fields: [reviewerId], references: [id])
+  reviewType  String
+  rating      Float?
+  comments    String?
+  status      String      @default("PENDING")
+  submittedAt DateTime?
+}
+
+model Course {
+  id              String        @id @default(auto()) @map("_id") @db.ObjectId
+  code            String        @unique
+  title           String
+  description     String
+  category        String
+  durationMinutes Int           @default(60)
+  mandatory       Boolean       @default(false)
+  passMark        Float         @default(80)
+  enrollments     Enrollment[]
+  certificates    Certificate[]
+}
+
+model Enrollment {
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  employeeId  String    @db.ObjectId
+  employee    Employee  @relation(fields: [employeeId], references: [id])
+  courseId    String    @db.ObjectId
+  course      Course    @relation(fields: [courseId], references: [id])
+  progress    Float     @default(0)
+  score       Float?
+  status      String    @default("ENROLLED")
+  dueDate     DateTime?
+  completedAt DateTime?
+  @@unique([employeeId, courseId])
+}
+
+model Certificate {
+  id                String    @id @default(auto()) @map("_id") @db.ObjectId
+  employeeId        String    @db.ObjectId
+  employee          Employee  @relation(fields: [employeeId], references: [id])
+  courseId          String    @db.ObjectId
+  course            Course    @relation(fields: [courseId], references: [id])
+  certificateNumber String    @unique
+  issuedAt          DateTime  @default(now())
+  expiresAt         DateTime?
+}
+
+model Badge {
+  id           String        @id @default(auto()) @map("_id") @db.ObjectId
+  code         String        @unique
+  name         String
+  points       Int           @default(50)
+  icon         String        @default("award")
+  recognitions Recognition[]
+}
+
+model Recognition {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  fromEmployeeId String   @db.ObjectId
+  fromEmployee   Employee @relation("RecognitionFrom", fields: [fromEmployeeId], references: [id])
+  toEmployeeId   String   @db.ObjectId
+  toEmployee     Employee @relation("RecognitionTo", fields: [toEmployeeId], references: [id])
+  badgeId        String   @db.ObjectId
+  badge          Badge    @relation(fields: [badgeId], references: [id])
+  message        String
+  createdAt      DateTime @default(now())
+}
+
+model Reward {
+  id          String             @id @default(auto()) @map("_id") @db.ObjectId
+  code        String             @unique
+  name        String
+  pointsCost  Int
+  active      Boolean            @default(true)
+  redemptions RewardRedemption[]
+}
+
+model RewardRedemption {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  employeeId  String   @db.ObjectId
+  employee    Employee @relation(fields: [employeeId], references: [id])
+  rewardId    String   @db.ObjectId
+  reward      Reward   @relation(fields: [rewardId], references: [id])
+  pointsSpent Int
+  status      String   @default("REQUESTED")
+  redeemedAt  DateTime @default(now())
+}
+
+model Survey {
+  id            String           @id @default(auto()) @map("_id") @db.ObjectId
+  title         String
+  surveyType    String           @default("SURVEY")
+  anonymous     Boolean          @default(true)
+  minCohort     Int              @default(3)
+  questionsJson String
+  status        String           @default("ACTIVE")
+  responses     SurveyResponse[]
+}
+
+model SurveyResponse {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  surveyId    String   @db.ObjectId
+  survey      Survey   @relation(fields: [surveyId], references: [id])
+  npsScore    Int?
+  answersJson String
+  submittedAt DateTime @default(now())
+}
+
+model Ticket {
+  id           String                @id @default(auto()) @map("_id") @db.ObjectId
+  ticketNumber String                @unique
+  requesterId  String                @db.ObjectId
+  requester    Employee              @relation("TicketRequester", fields: [requesterId], references: [id])
+  assigneeId   String?               @db.ObjectId
+  assignee     Employee?             @relation("TicketAssignee", fields: [assigneeId], references: [id])
+  service      String
+  category     String
+  subject      String
+  description  String
+  priority     String                @default("MEDIUM")
+  status       String                @default("NEW")
+  slaDueAt     DateTime
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+  comments     TicketComment[]
+  history      TicketStatusHistory[]
+}
+
+model TicketComment {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  ticketId   String   @db.ObjectId
+  ticket     Ticket   @relation(fields: [ticketId], references: [id])
+  authorName String
+  visibility String   @default("PUBLIC")
+  body       String
+  createdAt  DateTime @default(now())
+}
+
+model TicketStatusHistory {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  ticketId   String   @db.ObjectId
+  ticket     Ticket   @relation(fields: [ticketId], references: [id])
+  fromStatus String
+  toStatus   String
+  changedBy  String
+  changedAt  DateTime @default(now())
+}
+
+model AuditEvent {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  actorEmail    String
+  action        String
+  entityType    String
+  entityId      String
+  correlationId String
+  metadataJson  String?
+  occurredAt    DateTime @default(now())
+}

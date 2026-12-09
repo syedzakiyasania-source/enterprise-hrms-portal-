@@ -1,0 +1,236 @@
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Building2, Lock, Mail, ArrowRight, ShieldCheck, User, Briefcase } from "lucide-react";
+
+const DEMO_ACCOUNTS = [
+  { label: "Employee", email: "employee@hrms.com", role: "EMPLOYEE" },
+  { label: "Manager", email: "manager@hrms.com", role: "MANAGER" },
+  { label: "HR Admin", email: "hr@hrms.com", role: "HR_ADMIN" },
+  { label: "Finance", email: "finance@hrms.com", role: "FINANCE_ADMIN" },
+  { label: "Sys Admin", email: "admin@hrms.com", role: "SYS_ADMIN" },
+];
+
+const BRD_ROLES = [
+  { value: "EMPLOYEE", label: "Employee (Self-Service)" },
+  { value: "MANAGER", label: "People Manager" },
+  { value: "HR_ADMIN", label: "HR Administrator" },
+  { value: "FINANCE_ADMIN", label: "Finance / Tax Administrator" },
+  { value: "IT_ADMIN", label: "IT Service Desk / Admin" },
+  { value: "LMS_ADMIN", label: "LMS / Compliance Administrator" },
+  { value: "SYS_ADMIN", label: "System Administrator" },
+];
+
+export default function LoginPage() {
+  const router = useRouter();
+  const [mode, setMode] = useState<"login" | "register">("login");
+  const [email, setEmail] = useState("employee@hrms.com");
+  const [password, setPassword] = useState("Password123!");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [designation, setDesignation] = useState("");
+  const [role, setRole] = useState("EMPLOYEE");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+    try {
+      const endpoint = mode === "login" ? "/api/auth/login" : "/api/auth/register";
+      const payload =
+        mode === "login"
+          ? { email, password }
+          : { firstName, lastName, email, password, designation, role };
+
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data?.error?.message || "Authentication failed");
+      } else {
+        router.push("/dashboard");
+      }
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-white/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-slate-200/60 p-8">
+        <div className="flex items-center gap-3 mb-5">
+          <div className="w-11 h-11 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-600/30">
+            <Building2 className="w-6 h-6" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold text-slate-900">Enterprise HRMS</h1>
+            <p className="text-xs text-slate-500">Employee Management &amp; Self-Service Portal</p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl mb-5">
+          <button
+            type="button"
+            onClick={() => { setMode("login"); setError(""); }}
+            className={`py-2 text-xs font-semibold rounded-lg transition ${
+              mode === "login" ? "bg-white text-indigo-600 shadow-sm" : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            Sign In
+          </button>
+          <button
+            type="button"
+            onClick={() => { setMode("register"); setError(""); setEmail(""); setPassword(""); }}
+            className={`py-2 text-xs font-semibold rounded-lg transition ${
+              mode === "register" ? "bg-white text-indigo-600 shadow-sm" : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            Register
+          </button>
+        </div>
+
+        {error && (
+          <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          {mode === "register" && (
+            <>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">First Name</label>
+                  <div className="relative">
+                    <User className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                    <input
+                      type="text"
+                      value={firstName}
+                      onChange={(e) => setFirstName(e.target.value)}
+                      required
+                      className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-900"
+                      placeholder="Priya"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Last Name</label>
+                  <input
+                    type="text"
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    required
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-900"
+                    placeholder="Sharma"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Designation</label>
+                <div className="relative">
+                  <Briefcase className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                  <input
+                    type="text"
+                    value={designation}
+                    onChange={(e) => setDesignation(e.target.value)}
+                    required
+                    className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-900"
+                    placeholder="e.g. HR Operations Lead"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Position / Role (BRD)</label>
+                <select
+                  value={role}
+                  onChange={(e) => setRole(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-900 bg-white"
+                >
+                  {BRD_ROLES.map((r) => (
+                    <option key={r.value} value={r.value}>{r.label}</option>
+                  ))}
+                </select>
+              </div>
+            </>
+          )}
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Work Email</label>
+            <div className="relative">
+              <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-300 text-sm text-slate-900"
+                placeholder="name@hrms.com"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Password</label>
+            <div className="relative">
+              <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" />
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-300 text-sm text-slate-900"
+                placeholder="••••••••"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/25 transition disabled:opacity-60"
+          >
+            {loading ? "Please wait..." : mode === "login" ? "Sign In to Portal" : "Create Account & Sign In"}
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </form>
+
+        {mode === "login" && (
+          <div className="mt-6 pt-5 border-t border-slate-200">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 mb-2.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-indigo-600" />
+              Quick-Fill Demo Role (Password: Password123!)
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {DEMO_ACCOUNTS.map((acc) => (
+                <button
+                  key={acc.email}
+                  type="button"
+                  onClick={() => {
+                    setEmail(acc.email);
+                    setPassword("Password123!");
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition ${
+                    email === acc.email
+                      ? "bg-indigo-50 border-indigo-300 text-indigo-700"
+                      : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+                  }`}
+                >
+                  {acc.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
