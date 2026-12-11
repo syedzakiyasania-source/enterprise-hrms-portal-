@@ -31,7 +31,28 @@ export default function LoginPage() {
   const [designation, setDesignation] = useState("");
   const [role, setRole] = useState("EMPLOYEE");
   const [error, setError] = useState("");
+  const [info, setInfo] = useState("");
   const [loading, setLoading] = useState(false);
+
+  async function handleForgotPassword() {
+    setError("");
+    setInfo("");
+    if (!email) {
+      setError("Enter your work email first to reset your password.");
+      return;
+    }
+    const res = await fetch("/api/auth/forgot-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    const d = await res.json();
+    if (res.ok && d.sent) {
+      setInfo(`Password reset email sent to ${email} via Resend.`);
+    } else {
+      setError(d.error?.message || d.error || "Could not send password reset email.");
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -42,7 +63,7 @@ export default function LoginPage() {
       const payload =
         mode === "login"
           ? { email, password }
-          : { firstName, lastName, email, password, designation, role };
+          : { firstName, lastName, email, password, role };
 
       const res = await fetch(endpoint, {
         method: "POST",
@@ -101,6 +122,11 @@ export default function LoginPage() {
             {error}
           </div>
         )}
+        {info && (
+          <div className="mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm">
+            {info}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
           {mode === "register" && (
@@ -129,21 +155,6 @@ export default function LoginPage() {
                     required
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-900"
                     placeholder="Sharma"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Designation</label>
-                <div className="relative">
-                  <Briefcase className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-                  <input
-                    type="text"
-                    value={designation}
-                    onChange={(e) => setDesignation(e.target.value)}
-                    required
-                    className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-900"
-                    placeholder="e.g. HR Operations Lead"
                   />
                 </div>
               </div>
@@ -201,6 +212,13 @@ export default function LoginPage() {
             {loading ? "Please wait..." : mode === "login" ? "Sign In to Portal" : "Create Account & Sign In"}
             <ArrowRight className="w-4 h-4" />
           </button>
+          {mode === "login" && (
+            <div className="text-right">
+              <button type="button" onClick={handleForgotPassword} className="text-xs text-indigo-600 hover:underline font-medium">
+                Forgot Password?
+              </button>
+            </div>
+          )}
         </form>
 
         {mode === "login" && (

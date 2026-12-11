@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { hashPassword, createSessionToken, recordAudit } from "@/lib/auth";
 import { ensureSeeded } from "@/lib/seed";
+import { sendWelcomeEmail, sendVerificationEmail } from "@/lib/email";
 
 const ALLOWED_ROLES = [
   "EMPLOYEE",
@@ -16,9 +17,9 @@ const ALLOWED_ROLES = [
 export async function POST(req: Request) {
   try {
     await ensureSeeded();
-    const { firstName, lastName, email, password, designation, role } = await req.json();
+    const { firstName, lastName, email, password, role } = await req.json();
 
-    if (!firstName || !lastName || !email || !password || !designation) {
+    if (!firstName || !lastName || !email || !password) {
       return NextResponse.json(
         { error: { code: "VALIDATION_ERROR", message: "All fields are required." } },
         { status: 400 }
@@ -59,7 +60,7 @@ export async function POST(req: Request) {
         firstName,
         lastName,
         email: normalizedEmail,
-        designation,
+        designation: "Pending Assignment",
         legalEntityId: entity!.id,
         departmentId: dept!.id,
         locationId: loc!.id,
@@ -83,7 +84,18 @@ export async function POST(req: Request) {
       name: `${employee.firstName} ${employee.lastName}`,
     });
 
-    await recordAudit(user.email, "USER_REGISTERED", "User", user.id, { role: assignedRole, empNumber });
+    const fullName = `${employee.firstName} ${employee.lastName}`;
+    const [welcomeRes, verifyRes] = await Promise.all([
+      sendWelcomeEmail(user.email, fullName, assignedRole),
+      sendVerificationEmail(user.email, fullName, crypto.randomUUID()),
+    ]);
+
+    await recordAudit(user.email, "USER_REGISTERED", "User", user.id, {
+      role: assignedRole,
+      empNumber,
+      welcomeSent: welcomeRes.sent,
+      verifySent: verifyRes.sent,
+    });
 
     const res = NextResponse.json({
       user: {
@@ -91,8 +103,9 @@ export async function POST(req: Request) {
         email: user.email,
         role: user.role,
         employeeId: employee.id,
-        name: `${employee.firstName} ${employee.lastName}`,
+        name: fullName,
       },
+      emailDelivery: { welcome: welcomeRes, verification: verifyRes },
     }, { status: 201 });
 
     res.cookies.set("hrms_session", token, {

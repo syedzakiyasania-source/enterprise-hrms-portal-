@@ -16,6 +16,17 @@ model User {
   lastLoginAt  DateTime?
   createdAt    DateTime  @default(now())
   employee     Employee?
+  resetTokens  PasswordResetToken[]
+}
+
+model PasswordResetToken {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  user      User     @relation(fields: [userId], references: [id])
+  token     String   @unique
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
 }
 
 model LegalEntity {
@@ -88,9 +99,12 @@ model Employee {
   reports           Employee[]        @relation("ManagerReports")
   employmentStatus  String            @default("ACTIVE")
   hireDate          DateTime
-  emergencyContact  String?
-  bankAccountLast4  String?
-  taxIdMasked       String?
+  emergencyContact     String?
+  bankAccountLast4     String?
+  bankDetailsJson      String?
+  dependentsJson       String?
+  emergencyContactJson String?
+  taxIdMasked          String?
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
 

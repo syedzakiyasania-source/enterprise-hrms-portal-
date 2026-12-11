@@ -12,13 +12,19 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 403 });
     }
 
+    const bankDetails = body.bankDetails;
+    const bankLast4 = bankDetails?.accountNumber ? String(bankDetails.accountNumber).slice(-4) : undefined;
+
     const updated = await prisma.employee.update({
       where: { id },
       data: {
-        phone: body.phone,
-        emergencyContact: body.emergencyContact,
-        ...( ["HR_ADMIN", "SYS_ADMIN"].includes(session.role) && body.designation ? { designation: body.designation } : {} ),
-        ...( ["HR_ADMIN", "SYS_ADMIN"].includes(session.role) && body.employmentStatus ? { employmentStatus: body.employmentStatus } : {} ),
+        ...(body.phone !== undefined ? { phone: body.phone } : {}),
+        ...(body.emergencyContact !== undefined ? { emergencyContact: body.emergencyContact } : {}),
+        ...(bankDetails ? { bankDetailsJson: JSON.stringify(bankDetails), ...(bankLast4 ? { bankAccountLast4: bankLast4 } : {}) } : {}),
+        ...(body.dependents ? { dependentsJson: JSON.stringify(body.dependents) } : {}),
+        ...(body.emergencyContactInfo ? { emergencyContactJson: JSON.stringify(body.emergencyContactInfo) } : {}),
+        ...(["HR_ADMIN", "SYS_ADMIN"].includes(session.role) && body.designation ? { designation: body.designation } : {}),
+        ...(["HR_ADMIN", "SYS_ADMIN"].includes(session.role) && body.employmentStatus ? { employmentStatus: body.employmentStatus } : {}),
       },
     });
 
