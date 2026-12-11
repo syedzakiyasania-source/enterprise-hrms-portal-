@@ -29,6 +29,16 @@ model PasswordResetToken {
   createdAt DateTime @default(now())
 }
 
+model OtpVerification {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  email       String   @unique
+  otpHash     String
+  expiresAt   DateTime
+  attempts    Int      @default(0)
+  payloadJson String
+  createdAt   DateTime @default(now())
+}
+
 model LegalEntity {
   id          String       @id @default(auto()) @map("_id") @db.ObjectId
   code        String       @unique

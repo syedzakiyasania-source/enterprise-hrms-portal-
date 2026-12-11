@@ -30,6 +30,8 @@ export default function LoginPage() {
   const [lastName, setLastName] = useState("");
   const [designation, setDesignation] = useState("");
   const [role, setRole] = useState("EMPLOYEE");
+  const [otpStep, setOtpStep] = useState(false);
+  const [otp, setOtp] = useState("");
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [loading, setLoading] = useState(false);
@@ -57,24 +59,39 @@ export default function LoginPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    setInfo("");
     setLoading(true);
     try {
-      const endpoint = mode === "login" ? "/api/auth/login" : "/api/auth/register";
-      const payload =
-        mode === "login"
-          ? { email, password }
-          : { firstName, lastName, email, password, role };
-
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data?.error?.message || "Authentication failed");
+      if (mode === "login") {
+        const res = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password }),
+        });
+        const data = await res.json();
+        if (!res.ok) setError(data?.error?.message || "Authentication failed");
+        else router.push("/dashboard");
+      } else if (!otpStep) {
+        const res = await fetch("/api/auth/send-otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ firstName, lastName, email, password, role }),
+        });
+        const data = await res.json();
+        if (!res.ok) setError(data?.error?.message || "Failed to send OTP");
+        else {
+          setOtpStep(true);
+          setInfo(data.message || "6-digit OTP sent to your email.");
+        }
       } else {
-        router.push("/dashboard");
+        const res = await fetch("/api/auth/verify-otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, otp }),
+        });
+        const data = await res.json();
+        if (!res.ok) setError(data?.error?.message || "Invalid OTP");
+        else router.push("/dashboard");
       }
     } catch {
       setError("Network error. Please try again.");
@@ -204,12 +221,31 @@ export default function LoginPage() {
             </div>
           </div>
 
+          {mode === "register" && otpStep && (
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">Enter 6-Digit Email OTP</label>
+              <input
+                type="text"
+                maxLength={6}
+                required
+                value={otp}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-center text-lg tracking-widest font-mono text-slate-900"
+                placeholder="000000"
+              />
+              <div className="flex justify-between text-xs">
+                <button type="button" onClick={() => setOtpStep(false)} className="text-slate-500 hover:underline">← Edit Details</button>
+                <button type="button" onClick={() => { setOtpStep(false); }} className="text-indigo-600 hover:underline font-medium">Resend OTP</button>
+              </div>
+            </div>
+          )}
+
           <button
             type="submit"
             disabled={loading}
             className="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/25 transition disabled:opacity-60"
           >
-            {loading ? "Please wait..." : mode === "login" ? "Sign In to Portal" : "Create Account & Sign In"}
+            {loading ? "Please wait..." : mode === "login" ? "Sign In to Portal" : otpStep ? "Verify OTP & Complete Registration" : "Send Verification OTP"}
             <ArrowRight className="w-4 h-4" />
           </button>
           {mode === "login" && (

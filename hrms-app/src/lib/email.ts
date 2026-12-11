@@ -80,3 +80,11 @@ export async function sendHrNotificationEmail(to: string, subject: string, messa
     `<p>${message}</p><p>— Enterprise HRMS Operations</p>`
   );
 }
+
+export async function sendOtpEmail(to: string, name: string, otp: string): Promise<EmailResult> {
+  return sendResendEmail(
+    to,
+    "Enterprise HRMS — Your 6-Digit Verification OTP",
+    `<p>Hi ${name},</p><p>Your 6-digit verification code for Enterprise HRMS registration is:</p><h2 style="letter-spacing:4px;">${otp}</h2><p>This code expires in 10 minutes. Do not share it with anyone.</p>`
+  );
+}
