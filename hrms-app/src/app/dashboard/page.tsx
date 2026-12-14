@@ -4,12 +4,12 @@ import { useRouter } from "next/navigation";
 import {
   LayoutDashboard, Users, Calendar, Clock, FileText, Plane,
   Target, GraduationCap, Award, Network, LifeBuoy, LogOut,
-  CheckCircle2, MapPin, Camera, Send, Plus, RefreshCw, Menu, X, Bot, Sparkles, UserCog
+  CheckCircle2, MapPin, Camera, Send, Plus, RefreshCw, Menu, X, Bot, Sparkles, UserCog, DollarSign
 } from "lucide-react";
 
 type TabId =
   | "overview" | "profile" | "employees" | "leave" | "attendance"
-  | "tax" | "expense" | "performance" | "lms"
+  | "payroll" | "tax" | "expense" | "performance" | "lms"
   | "engagement" | "org" | "tickets";
 
 const NAV_ITEMS: { id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -18,6 +18,7 @@ const NAV_ITEMS: { id: TabId; label: string; icon: React.ComponentType<{ classNa
   { id: "employees", label: "Employees & Onboarding", icon: Users },
   { id: "leave", label: "Leave, Comp-Off & WFH", icon: Calendar },
   { id: "attendance", label: "Attendance & Shifts", icon: Clock },
+  { id: "payroll", label: "Payroll & Payslips", icon: DollarSign },
   { id: "tax", label: "Tax & Salary Docs", icon: FileText },
   { id: "expense", label: "Travel & Expenses", icon: Plane },
   { id: "performance", label: "Performance & OKRs", icon: Target },
@@ -39,6 +40,7 @@ export default function DashboardPage() {
   const [employeesData, setEmployeesData] = useState<any[]>([]);
   const [leaveData, setLeaveData] = useState<any>({ balances: [], leaveTypes: [], holidays: [], requests: [], compOffs: [], wfhRequests: [] });
   const [attData, setAttData] = useState<any>({ events: [], shifts: [], geofences: [], regularizations: [] });
+  const [payrollData, setPayrollData] = useState<any>({ structures: [], runs: [], summary: { totalGross: 0, totalNet: 0, totalDeductions: 0, count: 0 } });
   const [taxData, setTaxData] = useState<any>({ declarations: [], computations: [], statements: [], salaryDocs: [] });
   const [expData, setExpData] = useState<any>({ travelRequests: [], expenseClaims: [] });
   const [perfData, setPerfData] = useState<any>({ cycles: [], objectives: [], feedbacks: [], reviews: [] });
@@ -71,6 +73,14 @@ export default function DashboardPage() {
       },
       leave: async () => setLeaveData(await fetch("/api/leave").then((r) => r.json())),
       attendance: async () => setAttData(await fetch("/api/attendance").then((r) => r.json())),
+      payroll: async () => {
+        const [p, o] = await Promise.all([
+          fetch("/api/payroll").then((r) => r.json()),
+          fetch("/api/org").then((r) => r.json()),
+        ]);
+        setPayrollData(p);
+        setOrgData(o);
+      },
       tax: async () => setTaxData(await fetch("/api/tax").then((r) => r.json())),
       expense: async () => setExpData(await fetch("/api/expense").then((r) => r.json())),
       performance: async () => setPerfData(await fetch("/api/performance").then((r) => r.json())),
@@ -187,6 +197,9 @@ export default function DashboardPage() {
         )}
         {activeTab === "attendance" && (
           <AttendanceSection data={attData} user={user} onRefresh={() => loadTab("attendance")} showToast={showToast} />
+        )}
+        {activeTab === "payroll" && (
+          <PayrollSection data={payrollData} employees={orgData.employees || []} user={user} onRefresh={() => loadTab("payroll")} showToast={showToast} />
         )}
         {activeTab === "tax" && (
           <TaxSection data={taxData} user={user} onRefresh={() => loadTab("tax")} showToast={showToast} />
@@ -976,6 +989,124 @@ function AiAssistantWidget() {
           <Bot className="w-6 h-6" />
         </button>
       )}
+    </div>
+  );
+}
+
+/* ==================== PAYROLL & PAYSLIPS ==================== */
+function PayrollSection({ data, employees, user, onRefresh, showToast }: any) {
+  const isAdmin = ["FINANCE_ADMIN", "HR_ADMIN", "SYS_ADMIN"].includes(user.role);
+  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [form, setForm] = useState({
+    employeeId: "",
+    basicSalary: "5000",
+    hra: "2000",
+    allowances: "1000",
+    otherEarnings: "0",
+    pfDeduction: "600",
+    professionalTax: "200",
+    tds: "700",
+    otherDeductions: "0",
+  });
+
+  async function saveStructure(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/payroll", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "STRUCTURE", ...form, employeeId: form.employeeId || employees[0]?.id }),
+    });
+    if (res.ok) { showToast("Salary structure saved!"); onRefresh(); }
+    else showToast("Failed to save salary structure");
+  }
+
+  async function processPayroll() {
+    const res = await fetch("/api/payroll", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "RUN", month }),
+    });
+    const d = await res.json();
+    if (res.ok) { showToast(`Processed payroll for ${d.processedCount} employee(s)`); onRefresh(); }
+    else showToast(d.error || "Failed to process payroll");
+  }
+
+  function downloadPayslipPdf(run: any) {
+    const win = window.open("", "_blank", "width=800,height=700");
+    if (!win) return;
+    win.document.write(`
+      <html><head><title>Payslip - ${run.month}</title>
+      <style>body{font-family:Arial,sans-serif;padding:32px;color:#0f172a}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left}th{background:#f1f5f9}</style>
+      </head><body>
+      <h2>Enterprise HRMS — Official Payslip (${run.month})</h2>
+      <p><strong>Employee:</strong> ${run.employee?.firstName} ${run.employee?.lastName} (${run.employee?.employeeNumber})<br/>
+      <strong>Designation:</strong> ${run.employee?.designation}</p>
+      <table>
+        <tr><th>Earnings</th><th>Amount</th><th>Deductions</th><th>Amount</th></tr>
+        <tr><td>Basic Salary</td><td>$${run.basicSalary.toLocaleString()}</td><td>PF</td><td>$${run.pfDeduction.toLocaleString()}</td></tr>
+        <tr><td>HRA</td><td>$${run.hra.toLocaleString()}</td><td>Professional Tax</td><td>$${run.professionalTax.toLocaleString()}</td></tr>
+        <tr><td>Allowances</td><td>$${run.allowances.toLocaleString()}</td><td>TDS</td><td>$${run.tds.toLocaleString()}</td></tr>
+        <tr><td>Other Earnings</td><td>$${run.otherEarnings.toLocaleString()}</td><td>Other Deductions</td><td>$${run.otherDeductions.toLocaleString()}</td></tr>
+        <tr><th>Gross Salary</th><th>$${run.grossSalary.toLocaleString()}</th><th>Total Deductions</th><th>$${run.totalDeductions.toLocaleString()}</th></tr>
+      </table>
+      <h3>Net Salary Payable: $${run.netSalary.toLocaleString()}</h3>
+      <script>window.print();</script></body></html>
+    `);
+    win.document.close();
+  }
+
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold">Payroll &amp; Payslips</h1>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="bg-white p-4 rounded-2xl border shadow-sm"><div className="text-xs uppercase text-slate-500 font-semibold">Total Gross</div><div className="text-2xl font-bold text-indigo-600 mt-1">${(data.summary?.totalGross || 0).toLocaleString()}</div></div>
+        <div className="bg-white p-4 rounded-2xl border shadow-sm"><div className="text-xs uppercase text-slate-500 font-semibold">Total Deductions</div><div className="text-2xl font-bold text-rose-600 mt-1">${(data.summary?.totalDeductions || 0).toLocaleString()}</div></div>
+        <div className="bg-white p-4 rounded-2xl border shadow-sm"><div className="text-xs uppercase text-slate-500 font-semibold">Total Net Paid</div><div className="text-2xl font-bold text-emerald-600 mt-1">${(data.summary?.totalNet || 0).toLocaleString()}</div></div>
+      </div>
+
+      {isAdmin && (
+        <div className="bg-white p-5 rounded-2xl border shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-semibold">Configure Employee Salary &amp; Process Monthly Payroll</h2>
+            <div className="flex gap-2">
+              <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="px-3 py-1.5 rounded-xl border text-sm" />
+              <button type="button" onClick={processPayroll} className="px-4 py-1.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold">Run Monthly Payroll</button>
+            </div>
+          </div>
+          <form onSubmit={saveStructure} className="grid grid-cols-2 md:grid-cols-5 gap-2.5">
+            <select value={form.employeeId} onChange={(e) => setForm({ ...form, employeeId: e.target.value })} className="px-3 py-2 rounded-xl border text-xs col-span-2 md:col-span-1">
+              {employees.map((emp: any) => <option key={emp.id} value={emp.id}>{emp.firstName} {emp.lastName}</option>)}
+            </select>
+            <input type="number" placeholder="Basic" value={form.basicSalary} onChange={(e) => setForm({ ...form, basicSalary: e.target.value })} className="px-3 py-2 rounded-xl border text-xs" />
+            <input type="number" placeholder="HRA" value={form.hra} onChange={(e) => setForm({ ...form, hra: e.target.value })} className="px-3 py-2 rounded-xl border text-xs" />
+            <input type="number" placeholder="Allowances" value={form.allowances} onChange={(e) => setForm({ ...form, allowances: e.target.value })} className="px-3 py-2 rounded-xl border text-xs" />
+            <input type="number" placeholder="PF" value={form.pfDeduction} onChange={(e) => setForm({ ...form, pfDeduction: e.target.value })} className="px-3 py-2 rounded-xl border text-xs" />
+            <input type="number" placeholder="Prof. Tax" value={form.professionalTax} onChange={(e) => setForm({ ...form, professionalTax: e.target.value })} className="px-3 py-2 rounded-xl border text-xs" />
+            <input type="number" placeholder="TDS" value={form.tds} onChange={(e) => setForm({ ...form, tds: e.target.value })} className="px-3 py-2 rounded-xl border text-xs" />
+            <button type="submit" className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Save Structure</button>
+          </form>
+        </div>
+      )}
+
+      <div className="bg-white rounded-2xl border shadow-sm overflow-x-auto">
+        <table className="w-full text-sm text-left">
+          <thead className="bg-slate-50 border-b text-xs uppercase text-slate-500">
+            <tr><th className="p-3.5">Month</th><th className="p-3.5">Employee</th><th className="p-3.5">Gross</th><th className="p-3.5">Deductions</th><th className="p-3.5">Net Salary</th><th className="p-3.5">Payslip</th></tr>
+          </thead>
+          <tbody className="divide-y">
+            {(data.runs || []).map((r: any) => (
+              <tr key={r.id}>
+                <td className="p-3.5 font-mono text-xs">{r.month}</td>
+                <td className="p-3.5">{r.employee?.firstName} {r.employee?.lastName}</td>
+                <td className="p-3.5">${r.grossSalary.toLocaleString()}</td>
+                <td className="p-3.5 text-rose-600">${r.totalDeductions.toLocaleString()}</td>
+                <td className="p-3.5 font-bold text-emerald-700">${r.netSalary.toLocaleString()}</td>
+                <td className="p-3.5"><button onClick={() => downloadPayslipPdf(r)} className="text-xs px-3 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-medium">Download PDF</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

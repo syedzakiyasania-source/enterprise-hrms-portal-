@@ -146,6 +146,48 @@ model Employee {
   redemptions       RewardRedemption[]
   ticketsRequested  Ticket[]            @relation("TicketRequester")
   ticketsAssigned   Ticket[]            @relation("TicketAssignee")
+  salaryStructure   SalaryStructure?
+  payrollRuns       PayrollRun[]
+}
+
+model SalaryStructure {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  employeeId      String   @unique @db.ObjectId
+  employee        Employee @relation(fields: [employeeId], references: [id])
+  basicSalary     Float    @default(0)
+  hra             Float    @default(0)
+  allowances      Float    @default(0)
+  otherEarnings   Float    @default(0)
+  pfDeduction     Float    @default(0)
+  professionalTax Float    @default(0)
+  tds             Float    @default(0)
+  otherDeductions Float    @default(0)
+  grossSalary     Float    @default(0)
+  netSalary       Float    @default(0)
+  updatedAt       DateTime @updatedAt
+}
+
+model PayrollRun {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  employeeId      String   @db.ObjectId
+  employee        Employee @relation(fields: [employeeId], references: [id])
+  month           String   // "2026-12"
+  year            Int
+  basicSalary     Float
+  hra             Float
+  allowances      Float
+  otherEarnings   Float
+  grossSalary     Float
+  pfDeduction     Float
+  professionalTax Float
+  tds             Float
+  otherDeductions Float
+  totalDeductions Float
+  netSalary       Float
+  status          String   @default("PROCESSED") // PROCESSED, PAID
+  processedBy     String
+  processedAt     DateTime @default(now())
+  @@unique([employeeId, month])
 }
 
 model OnboardingRecord {
