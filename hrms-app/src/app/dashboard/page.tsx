@@ -102,20 +102,23 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    fetch("/api/auth/me")
-      .then((r) => {
+    Promise.all([
+      fetch("/api/auth/me").then((r) => {
         if (!r.ok) throw new Error("Unauthenticated");
         return r.json();
-      })
-      .then((d) => {
-        setUser(d.user);
-        setEmployee(d.employee);
+      }),
+      fetch("/api/dashboard/summary").then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([me, summary]) => {
+        setUser(me.user);
+        setEmployee(me.employee);
+        if (summary && !summary.error) setSummaryData(summary);
       })
       .catch(() => router.push("/"));
   }, [router]);
 
   useEffect(() => {
-    if (user) loadTab(activeTab);
+    if (user && activeTab !== "overview") loadTab(activeTab);
   }, [activeTab, user, loadTab]);
 
   async function handleLogout() {
