@@ -40,6 +40,7 @@ export default function DashboardPage() {
 
   // Module states
   const [employeesData, setEmployeesData] = useState<any[]>([]);
+  const [summaryData, setSummaryData] = useState({ availableLeave: 0, recentPunches: 0, openTickets: 0 });
   const [leaveData, setLeaveData] = useState<any>({ balances: [], leaveTypes: [], holidays: [], requests: [], compOffs: [], wfhRequests: [] });
   const [attData, setAttData] = useState<any>({ events: [], shifts: [], geofences: [], regularizations: [] });
   const [payrollData, setPayrollData] = useState<any>({ structures: [], runs: [], summary: { totalGross: 0, totalNet: 0, totalDeductions: 0, count: 0 } });
@@ -59,14 +60,8 @@ export default function DashboardPage() {
   const loadTab = useCallback(async (tab: TabId) => {
     const map: Record<TabId, () => Promise<void>> = {
       overview: async () => {
-        const [l, a, t] = await Promise.all([
-          fetch("/api/leave").then((r) => r.json()),
-          fetch("/api/attendance").then((r) => r.json()),
-          fetch("/api/tickets").then((r) => r.json()),
-        ]);
-        setLeaveData(l);
-        setAttData(a);
-        setTickets(t.tickets || []);
+        const s = await fetch("/api/dashboard/summary").then((r) => r.json());
+        if (!s.error) setSummaryData(s);
       },
       profile: async () => {},
       employees: async () => {
@@ -115,10 +110,9 @@ export default function DashboardPage() {
       .then((d) => {
         setUser(d.user);
         setEmployee(d.employee);
-        loadTab("overview");
       })
       .catch(() => router.push("/"));
-  }, [router, loadTab]);
+  }, [router]);
 
   useEffect(() => {
     if (user) loadTab(activeTab);
@@ -130,7 +124,15 @@ export default function DashboardPage() {
   }
 
   if (!user) {
-    return <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-600">Loading Enterprise HRMS...</div>;
+    return (
+      <div className="min-h-screen bg-slate-50 p-6 md:p-10 animate-pulse space-y-6">
+        <div className="h-8 w-64 bg-slate-200 rounded-xl" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[1, 2, 3, 4].map((i) => <div key={i} className="h-24 bg-white rounded-2xl border border-slate-200" />)}
+        </div>
+        <div className="h-48 bg-white rounded-2xl border border-slate-200" />
+      </div>
+    );
   }
 
   return (
@@ -188,7 +190,7 @@ export default function DashboardPage() {
         )}
 
         {activeTab === "overview" && (
-          <OverviewSection employee={employee} user={user} leaveData={leaveData} attData={attData} tickets={tickets} onNavigate={setActiveTab} />
+          <OverviewSection employee={employee} user={user} summaryData={summaryData} onNavigate={setActiveTab} />
         )}
         {activeTab === "profile" && (
           <ProfileSection employee={employee} showToast={showToast} />
@@ -237,8 +239,10 @@ export default function DashboardPage() {
 }
 
 /* ==================== 1. OVERVIEW / EMPLOYEE PORTAL ==================== */
-function OverviewSection({ employee, user, leaveData, attData, tickets, onNavigate }: any) {
-  const totalLeave = (leaveData.balances || []).reduce((s: number, b: any) => s + b.available, 0);
+function OverviewSection({ employee, user, summaryData, onNavigate }: any) {
+  const totalLeave = summaryData?.availableLeave || 0;
+  const recentPunches = summaryData?.recentPunches || 0;
+  const openTickets = summaryData?.openTickets || 0;
   return (
     <div className="space-y-6">
       <div>
@@ -255,11 +259,11 @@ function OverviewSection({ employee, user, leaveData, attData, tickets, onNaviga
         </div>
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
           <div className="text-xs font-semibold text-slate-500 uppercase">Recent Punches</div>
-          <div className="text-3xl font-bold text-emerald-600 mt-1">{(attData.events || []).length}</div>
+          <div className="text-3xl font-bold text-emerald-600 mt-1">{recentPunches}</div>
         </div>
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
           <div className="text-xs font-semibold text-slate-500 uppercase">Open Tickets</div>
-          <div className="text-3xl font-bold text-amber-600 mt-1">{tickets.filter((t: any) => t.status !== "CLOSED").length}</div>
+          <div className="text-3xl font-bold text-amber-600 mt-1">{openTickets}</div>
         </div>
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
           <div className="text-xs font-semibold text-slate-500 uppercase">Employee ID</div>
