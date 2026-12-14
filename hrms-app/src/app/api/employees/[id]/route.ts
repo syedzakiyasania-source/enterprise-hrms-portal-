@@ -8,7 +8,15 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     const { id } = await params;
     const body = await req.json();
 
-    if (session.employeeId !== id && !["HR_ADMIN", "SYS_ADMIN"].includes(session.role)) {
+    const isAdmin = ["HR_ADMIN", "SYS_ADMIN"].includes(session.role);
+    if (!isAdmin && (body.role !== undefined || body.designation !== undefined)) {
+      return NextResponse.json(
+        { error: "Only HR Admin or System Admin can assign or modify roles and designations." },
+        { status: 403 }
+      );
+    }
+
+    if (session.employeeId !== id && !isAdmin) {
       return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 403 });
     }
 
