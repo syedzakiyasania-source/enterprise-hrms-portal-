@@ -37,8 +37,8 @@ export async function POST(req: Request) {
       );
     }
 
-    const { firstName, lastName, passwordHash, role } = JSON.parse(record.payloadJson);
-    const assignedRole = ALLOWED_ROLES.includes(role) ? role : "EMPLOYEE";
+    const { firstName, lastName, passwordHash } = JSON.parse(record.payloadJson);
+    const assignedRole = "EMPLOYEE";
 
     const user = await prisma.user.create({
       data: { email: normalizedEmail, passwordHash, role: assignedRole, status: "ACTIVE" },

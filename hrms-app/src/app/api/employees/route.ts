@@ -12,6 +12,7 @@ export async function GET() {
         location: true,
         legalEntity: true,
         manager: { select: { id: true, firstName: true, lastName: true, designation: true } },
+        user: { select: { role: true } },
         onboarding: true,
         invitations: { orderBy: { sentAt: "desc" }, take: 3 },
       },

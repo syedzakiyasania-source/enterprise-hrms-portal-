@@ -398,6 +398,20 @@ function EmployeesSection({ employees, user, onRefresh, showToast }: any) {
     }
   }
 
+  async function updateRole(id: string, role: string) {
+    const res = await fetch(`/api/employees/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role }),
+    });
+    if (res.ok) {
+      showToast("Role updated");
+      onRefresh();
+    } else {
+      showToast("Failed to update role");
+    }
+  }
+
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">Employee Management &amp; Onboarding</h1>
@@ -420,6 +434,7 @@ function EmployeesSection({ employees, user, onRefresh, showToast }: any) {
               <th className="p-3.5">Emp #</th>
               <th className="p-3.5">Name</th>
               <th className="p-3.5">Designation</th>
+              {isAdmin && <th className="p-3.5">Role</th>}
               <th className="p-3.5">Department</th>
               <th className="p-3.5">Status</th>
               {isAdmin && <th className="p-3.5">Actions</th>}
@@ -445,6 +460,23 @@ function EmployeesSection({ employees, user, onRefresh, showToast }: any) {
                     emp.designation
                   )}
                 </td>
+                {isAdmin && (
+                  <td className="p-3.5">
+                    <select
+                      defaultValue={emp.user?.role || "EMPLOYEE"}
+                      onChange={(e) => updateRole(emp.id, e.target.value)}
+                      className="px-2 py-1 rounded-lg border border-slate-200 text-xs bg-white"
+                    >
+                      <option value="EMPLOYEE">EMPLOYEE</option>
+                      <option value="MANAGER">MANAGER</option>
+                      <option value="HR_ADMIN">HR_ADMIN</option>
+                      <option value="FINANCE_ADMIN">FINANCE_ADMIN</option>
+                      <option value="IT_ADMIN">IT_ADMIN</option>
+                      <option value="LMS_ADMIN">LMS_ADMIN</option>
+                      <option value="SYS_ADMIN">SYS_ADMIN</option>
+                    </select>
+                  </td>
+                )}
                 <td className="p-3.5">{emp.department?.name}</td>
                 <td className="p-3.5"><span className="px-2 py-0.5 rounded-full text-xs bg-emerald-50 text-emerald-700 font-medium">{emp.employmentStatus}</span></td>
                 {isAdmin && (

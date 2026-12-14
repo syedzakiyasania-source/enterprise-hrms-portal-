@@ -35,7 +35,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const assignedRole = ALLOWED_ROLES.includes(role) ? role : "EMPLOYEE";
+    const assignedRole = "EMPLOYEE";
     const pwdHash = await hashPassword(password);
 
     const user = await prisma.user.create({

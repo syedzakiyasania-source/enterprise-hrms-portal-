@@ -75,7 +75,7 @@ export default function LoginPage() {
         const res = await fetch("/api/auth/send-otp", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ firstName, lastName, email, password, role }),
+          body: JSON.stringify({ firstName, lastName, email, password }),
         });
         const data = await res.json();
         if (!res.ok) setError(data?.error?.message || "Failed to send OTP");
@@ -174,19 +174,6 @@ export default function LoginPage() {
                     placeholder="Sharma"
                   />
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1">Position / Role (BRD)</label>
-                <select
-                  value={role}
-                  onChange={(e) => setRole(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-900 bg-white"
-                >
-                  {BRD_ROLES.map((r) => (
-                    <option key={r.value} value={r.value}>{r.label}</option>
-                  ))}
-                </select>
               </div>
             </>
           )}

@@ -28,6 +28,13 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       },
     });
 
+    if (["HR_ADMIN", "SYS_ADMIN"].includes(session.role) && body.role && updated.userId) {
+      const allowedRoles = ["EMPLOYEE", "MANAGER", "HR_ADMIN", "FINANCE_ADMIN", "IT_ADMIN", "LMS_ADMIN", "SYS_ADMIN"];
+      if (allowedRoles.includes(body.role)) {
+        await prisma.user.update({ where: { id: updated.userId }, data: { role: body.role } });
+      }
+    }
+
     await recordAudit(session.email, "EMPLOYEE_UPDATED", "Employee", id);
     return NextResponse.json({ employee: updated });
   } catch (e: unknown) {

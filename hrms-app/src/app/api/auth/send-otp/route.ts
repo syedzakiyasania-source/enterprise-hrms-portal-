@@ -7,7 +7,7 @@ import { ensureSeeded } from "@/lib/seed";
 export async function POST(req: Request) {
   try {
     await ensureSeeded();
-    const { firstName, lastName, email, password, role } = await req.json();
+    const { firstName, lastName, email, password } = await req.json();
 
     if (!firstName || !lastName || !email || !password) {
       return NextResponse.json({ error: { message: "All registration fields are required." } }, { status: 400 });
@@ -33,14 +33,14 @@ export async function POST(req: Request) {
         otpHash,
         expiresAt,
         attempts: 0,
-        payloadJson: JSON.stringify({ firstName, lastName, passwordHash, role }),
+        payloadJson: JSON.stringify({ firstName, lastName, passwordHash, role: "EMPLOYEE" }),
       },
       create: {
         email: normalizedEmail,
         otpHash,
         expiresAt,
         attempts: 0,
-        payloadJson: JSON.stringify({ firstName, lastName, passwordHash, role }),
+        payloadJson: JSON.stringify({ firstName, lastName, passwordHash, role: "EMPLOYEE" }),
       },
     });
 
