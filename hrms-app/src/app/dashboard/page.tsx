@@ -491,7 +491,13 @@ function EmployeesSection({ employees, user, onRefresh, showToast }: any) {
                   </td>
                 )}
                 <td className="p-3.5">{emp.department?.name}</td>
-                <td className="p-3.5"><span className="px-2 py-0.5 rounded-full text-xs bg-emerald-50 text-emerald-700 font-medium">{emp.employmentStatus}</span></td>
+                <td className="p-3.5">
+                  {emp.employmentStatus ? (
+                    <span className="px-2 py-0.5 rounded-full text-xs bg-emerald-50 text-emerald-700 font-medium">{emp.employmentStatus}</span>
+                  ) : (
+                    <span className="text-xs text-slate-400">Restricted</span>
+                  )}
+                </td>
                 {isAdmin && (
                   <td className="p-3.5">
                     <button onClick={() => resendInvite(emp.id)} className="text-xs px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 flex items-center gap-1">

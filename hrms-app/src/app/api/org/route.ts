@@ -4,7 +4,8 @@ import { requireSession } from "@/lib/auth";
 
 export async function GET() {
   try {
-    await requireSession();
+    const session = await requireSession();
+    const canViewStatus = ["HR_ADMIN", "SYS_ADMIN", "MANAGER"].includes(session.role);
     const [employees, departments, locations] = await Promise.all([
       prisma.employee.findMany({
         select: {
@@ -24,7 +25,11 @@ export async function GET() {
       prisma.department.findMany({ include: { _count: { select: { employees: true } } } }),
       prisma.location.findMany(),
     ]);
-    return NextResponse.json({ employees, departments, locations });
+    const sanitized = employees.map((emp) => ({
+      ...emp,
+      employmentStatus: canViewStatus || emp.id === session.employeeId ? emp.employmentStatus : undefined,
+    }));
+    return NextResponse.json({ employees: sanitized, departments, locations });
   } catch (e: unknown) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "ERROR" }, { status: 401 });
   }

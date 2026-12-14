@@ -5,7 +5,8 @@ import { sendInvitationEmail } from "@/lib/email";
 
 export async function GET() {
   try {
-    await requireSession();
+    const session = await requireSession();
+    const canViewStatus = ["HR_ADMIN", "SYS_ADMIN", "MANAGER"].includes(session.role);
     const employees = await prisma.employee.findMany({
       include: {
         department: true,
@@ -18,7 +19,11 @@ export async function GET() {
       },
       orderBy: { employeeNumber: "asc" },
     });
-    return NextResponse.json({ employees });
+    const sanitized = employees.map((emp) => ({
+      ...emp,
+      employmentStatus: canViewStatus || emp.id === session.employeeId ? emp.employmentStatus : undefined,
+    }));
+    return NextResponse.json({ employees: sanitized });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "ERROR";
     return NextResponse.json({ error: msg }, { status: msg === "UNAUTHENTICATED" ? 401 : 500 });
