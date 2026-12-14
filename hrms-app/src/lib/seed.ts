@@ -1,9 +1,15 @@
 import { prisma } from "./prisma";
 import { hashPassword } from "./auth";
 
+let seeded = false;
+
 export async function ensureSeeded() {
+  if (seeded) return;
   const existing = await prisma.legalEntity.count();
-  if (existing > 0) return;
+  if (existing > 0) {
+    seeded = true;
+    return;
+  }
 
   const entity = await prisma.legalEntity.create({
     data: { code: "ACME-US", name: "Acme Enterprise Corp", countryCode: "US", timezone: "America/New_York" },
