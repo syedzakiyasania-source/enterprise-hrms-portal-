@@ -412,10 +412,14 @@ model TravelRequest {
   destination     String
   startDate       DateTime
   endDate         DateTime
-  estimatedAmount Float
-  currency        String         @default("USD")
-  costCenter      String
-  status          String         @default("PENDING")
+  estimatedAmount   Float
+  currency          String         @default("USD")
+  costCenter        String
+  clientVisited     String?
+  travelMode        String?
+  accommodation     String?
+  supportingDocName String?
+  status            String         @default("PENDING")
   createdAt       DateTime       @default(now())
   expenseClaims   ExpenseClaim[]
 }
@@ -429,6 +433,8 @@ model ExpenseClaim {
   claimNumber     String         @unique
   currency        String         @default("USD")
   totalAmount     Float
+  clientDetails   String?
+  description     String?
   status          String         @default("SUBMITTED")
   policyFlags     String?
   submittedAt     DateTime       @default(now())

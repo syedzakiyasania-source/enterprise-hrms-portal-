@@ -5,7 +5,7 @@ import { requireSession, recordAudit } from "@/lib/auth";
 export async function GET() {
   try {
     const session = await requireSession();
-    const isApprover = ["MANAGER", "FINANCE_ADMIN", "SYS_ADMIN"].includes(session.role);
+    const isApprover = ["MANAGER", "FINANCE_ADMIN", "HR_ADMIN", "SYS_ADMIN"].includes(session.role);
 
     const [travelRequests, expenseClaims] = await Promise.all([
       prisma.travelRequest.findMany({
@@ -43,6 +43,10 @@ export async function POST(req: Request) {
           estimatedAmount: Number(body.estimatedAmount),
           currency: body.currency || "USD",
           costCenter: body.costCenter || "CC-ENG-01",
+          clientVisited: body.clientVisited || null,
+          travelMode: body.travelMode || null,
+          accommodation: body.accommodation || null,
+          supportingDocName: body.supportingDocName || null,
         },
       });
       return NextResponse.json({ travelRequest: tr }, { status: 201 });
@@ -58,6 +62,8 @@ export async function POST(req: Request) {
         claimNumber,
         currency: body.currency || "USD",
         totalAmount: amount,
+        clientDetails: body.clientDetails || null,
+        description: body.description || null,
         policyFlags,
         lines: {
           create: [
@@ -84,7 +90,7 @@ export async function POST(req: Request) {
 
 export async function PATCH(req: Request) {
   try {
-    const session = await requireSession(["MANAGER", "FINANCE_ADMIN", "SYS_ADMIN"]);
+    const session = await requireSession(["MANAGER", "FINANCE_ADMIN", "HR_ADMIN", "SYS_ADMIN"]);
     const { kind, id, decision } = await req.json();
 
     if (kind === "TRAVEL") {

@@ -721,38 +721,124 @@ function TaxSection({ data, onRefresh, showToast }: any) {
 
 /* ==================== 6. TRAVEL & EXPENSES ==================== */
 function ExpenseSection({ data, user, onRefresh, showToast }: any) {
-  const isApprover = ["MANAGER", "FINANCE_ADMIN", "SYS_ADMIN"].includes(user.role);
-  const [merchant, setMerchant] = useState("");
-  const [amount, setAmount] = useState("");
+  const isApprover = ["MANAGER", "FINANCE_ADMIN", "HR_ADMIN", "SYS_ADMIN"].includes(user.role);
+  const isFinance = ["FINANCE_ADMIN", "SYS_ADMIN"].includes(user.role);
+  const [travelForm, setTravelForm] = useState({
+    destination: "", startDate: "", endDate: "", purpose: "",
+    clientVisited: "", travelMode: "Flight", accommodation: "", estimatedAmount: "", supportingDocName: "",
+  });
+  const [claimForm, setClaimForm] = useState({
+    expenseDate: "", category: "TRAVEL", merchant: "", description: "", clientDetails: "", amount: "", receiptName: "",
+  });
+
+  async function submitTravel(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/expense", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "TRAVEL", ...travelForm }),
+    });
+    if (res.ok) {
+      showToast("Travel requisition submitted");
+      setTravelForm({ destination: "", startDate: "", endDate: "", purpose: "", clientVisited: "", travelMode: "Flight", accommodation: "", estimatedAmount: "", supportingDocName: "" });
+      onRefresh();
+    } else showToast("Failed to submit travel requisition");
+  }
 
   async function submitClaim(e: React.FormEvent) {
     e.preventDefault();
     const res = await fetch("/api/expense", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ merchant, amount }),
+      body: JSON.stringify(claimForm),
     });
     if (res.ok) {
       showToast("Expense claim submitted");
-      setMerchant(""); setAmount("");
+      setClaimForm({ expenseDate: "", category: "TRAVEL", merchant: "", description: "", clientDetails: "", amount: "", receiptName: "" });
       onRefresh();
-    }
+    } else showToast("Failed to submit expense claim");
   }
 
-  async function decide(id: string, decision: string) {
-    await fetch("/api/expense", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, decision }) });
-    showToast(`Claim ${decision}`);
+  async function decide(kind: "TRAVEL" | "CLAIM", id: string, decision: string) {
+    await fetch("/api/expense", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind, id, decision }) });
+    showToast(`${kind === "TRAVEL" ? "Travel" : "Claim"} ${decision}`);
     onRefresh();
   }
 
+  const totalClaimed = (data.expenseClaims || []).reduce((s: number, c: any) => s + c.totalAmount, 0);
+
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Travel &amp; Expense Management</h1>
-      <form onSubmit={submitClaim} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap gap-3">
-        <input required placeholder="Merchant (e.g., Delta Airlines)" value={merchant} onChange={(e) => setMerchant(e.target.value)} className="px-3 py-2 rounded-xl border text-sm flex-1" />
-        <input required type="number" placeholder="Amount (USD)" value={amount} onChange={(e) => setAmount(e.target.value)} className="px-3 py-2 rounded-xl border text-sm w-40" />
-        <button type="submit" className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold">Submit Claim</button>
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold">Travel &amp; Expense Management</h1>
+        <div className="bg-white px-4 py-2 rounded-xl border text-sm">Total Claimed: <strong className="text-indigo-600">${totalClaimed.toLocaleString()}</strong></div>
+      </div>
+
+      {/* Travel Requisition Form */}
+      <form onSubmit={submitTravel} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+        <h2 className="font-semibold text-sm uppercase text-slate-500">1. Travel Requisition Form</h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <input required placeholder="Destination & Location" value={travelForm.destination} onChange={(e) => setTravelForm({ ...travelForm, destination: e.target.value })} className="px-3 py-2 rounded-xl border text-sm" />
+          <input required type="date" title="Travel Date" value={travelForm.startDate} onChange={(e) => setTravelForm({ ...travelForm, startDate: e.target.value })} className="px-3 py-2 rounded-xl border text-sm" />
+          <input required type="date" title="Return Date" value={travelForm.endDate} onChange={(e) => setTravelForm({ ...travelForm, endDate: e.target.value })} className="px-3 py-2 rounded-xl border text-sm" />
+          <input required placeholder="Purpose of Travel" value={travelForm.purpose} onChange={(e) => setTravelForm({ ...travelForm, purpose: e.target.value })} className="px-3 py-2 rounded-xl border text-sm" />
+          <input placeholder="Company / Client Visited" value={travelForm.clientVisited} onChange={(e) => setTravelForm({ ...travelForm, clientVisited: e.target.value })} className="px-3 py-2 rounded-xl border text-sm" />
+          <select value={travelForm.travelMode} onChange={(e) => setTravelForm({ ...travelForm, travelMode: e.target.value })} className="px-3 py-2 rounded-xl border text-sm bg-white">
+            <option value="Flight">Flight</option><option value="Train">Train</option><option value="Cab / Car">Cab / Car</option>
+          </select>
+          <input placeholder="Accommodation Details" value={travelForm.accommodation} onChange={(e) => setTravelForm({ ...travelForm, accommodation: e.target.value })} className="px-3 py-2 rounded-xl border text-sm" />
+          <input required type="number" placeholder="Estimated Expenses (USD)" value={travelForm.estimatedAmount} onChange={(e) => setTravelForm({ ...travelForm, estimatedAmount: e.target.value })} className="px-3 py-2 rounded-xl border text-sm" />
+          <input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setTravelForm({ ...travelForm, supportingDocName: e.target.files?.[0]?.name || "" })} className="px-3 py-1.5 rounded-xl border text-xs" />
+        </div>
+        <button type="submit" className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold">Submit Travel Request</button>
       </form>
+
+      {/* Travel History */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+        <table className="w-full text-sm text-left">
+          <thead className="bg-slate-50 border-b text-xs uppercase text-slate-500">
+            <tr><th className="p-3.5">Employee</th><th className="p-3.5">Destination</th><th className="p-3.5">Dates</th><th className="p-3.5">Client / Mode</th><th className="p-3.5">Est.</th><th className="p-3.5">Status</th><th className="p-3.5">Action</th></tr>
+          </thead>
+          <tbody className="divide-y">
+            {(data.travelRequests || []).map((t: any) => (
+              <tr key={t.id}>
+                <td className="p-3.5">{t.employee?.firstName} {t.employee?.lastName}</td>
+                <td className="p-3.5 font-medium">{t.destination}</td>
+                <td className="p-3.5 text-xs">{t.startDate.slice(0, 10)} → {t.endDate.slice(0, 10)}</td>
+                <td className="p-3.5 text-xs">{t.clientVisited || "-"} • {t.travelMode || "-"}</td>
+                <td className="p-3.5">${t.estimatedAmount}</td>
+                <td className="p-3.5"><span className="px-2 py-0.5 rounded-full text-xs bg-slate-100">{t.status}</span></td>
+                <td className="p-3.5 flex gap-2">
+                  {isApprover && t.status === "PENDING" && (
+                    <>
+                      <button onClick={() => decide("TRAVEL", t.id, "APPROVED")} className="text-xs px-2 py-1 rounded bg-emerald-50 text-emerald-700">Approve</button>
+                      <button onClick={() => decide("TRAVEL", t.id, "REJECTED")} className="text-xs px-2 py-1 rounded bg-red-50 text-red-700">Reject</button>
+                    </>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Expense Claim Form */}
+      <form onSubmit={submitClaim} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+        <h2 className="font-semibold text-sm uppercase text-slate-500">2. Expense Claim Form</h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <input required type="date" value={claimForm.expenseDate} onChange={(e) => setClaimForm({ ...claimForm, expenseDate: e.target.value })} className="px-3 py-2 rounded-xl border text-sm" />
+          <select value={claimForm.category} onChange={(e) => setClaimForm({ ...claimForm, category: e.target.value })} className="px-3 py-2 rounded-xl border text-sm bg-white">
+            <option value="TRAVEL">Travel</option><option value="MEALS">Meals</option><option value="LODGING">Lodging</option><option value="INTERNET">Internet</option><option value="OTHER">Other</option>
+          </select>
+          <input required placeholder="Merchant (e.g., Delta Airlines)" value={claimForm.merchant} onChange={(e) => setClaimForm({ ...claimForm, merchant: e.target.value })} className="px-3 py-2 rounded-xl border text-sm" />
+          <input required placeholder="Expense Description" value={claimForm.description} onChange={(e) => setClaimForm({ ...claimForm, description: e.target.value })} className="px-3 py-2 rounded-xl border text-sm" />
+          <input placeholder="Company / Client Details" value={claimForm.clientDetails} onChange={(e) => setClaimForm({ ...claimForm, clientDetails: e.target.value })} className="px-3 py-2 rounded-xl border text-sm" />
+          <input required type="number" placeholder="Amount (USD)" value={claimForm.amount} onChange={(e) => setClaimForm({ ...claimForm, amount: e.target.value })} className="px-3 py-2 rounded-xl border text-sm" />
+          <input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setClaimForm({ ...claimForm, receiptName: e.target.files?.[0]?.name || "" })} className="px-3 py-1.5 rounded-xl border text-xs md:col-span-2" />
+          <button type="submit" className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold">Submit Expense Claim</button>
+        </div>
+      </form>
+
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
         <table className="w-full text-sm text-left">
           <thead className="bg-slate-50 border-b text-xs uppercase text-slate-500">
@@ -766,9 +852,12 @@ function ExpenseSection({ data, user, onRefresh, showToast }: any) {
                 <td className="p-3.5 font-semibold">${c.totalAmount}</td>
                 <td className="p-3.5 text-xs text-amber-600">{c.policyFlags || "OK"}</td>
                 <td className="p-3.5"><span className="px-2 py-0.5 rounded-full text-xs bg-slate-100">{c.status}</span></td>
-                <td className="p-3.5">
+                <td className="p-3.5 flex gap-2">
                   {isApprover && c.status === "SUBMITTED" && (
-                    <button onClick={() => decide(c.id, "FINANCE_VERIFIED")} className="text-xs px-2 py-1 rounded bg-emerald-50 text-emerald-700">Verify</button>
+                    <button onClick={() => decide("CLAIM", c.id, "MANAGER_APPROVED")} className="text-xs px-2 py-1 rounded bg-indigo-50 text-indigo-700">Approve</button>
+                  )}
+                  {isFinance && (c.status === "SUBMITTED" || c.status === "MANAGER_APPROVED") && (
+                    <button onClick={() => decide("CLAIM", c.id, "PAID")} className="text-xs px-2 py-1 rounded bg-emerald-50 text-emerald-700">Mark Paid</button>
                   )}
                 </td>
               </tr>
