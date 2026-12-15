@@ -27,7 +27,7 @@ export function Sidebar({ user, activeTab, mobileMenuOpen, setMobileMenuOpen, on
           <div className="text-xs text-slate-400 mt-0.5">{user.name} • {user.role}</div>
         </div>
         <nav aria-label="HRMS Modules" className="p-3 space-y-1 flex-1 overflow-y-auto">
-          {NAV_ITEMS.map((item) => {
+          {NAV_ITEMS.filter((item) => item.id !== "audit" || ["SYS_ADMIN", "HR_ADMIN"].includes(user.role)).map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
             return (

@@ -12,6 +12,7 @@ import { LeaveSection, CompOffSection, WfhSection } from "@/components/hr/LeaveM
 import { AttendanceSection, PayrollSection, TaxSection, ExpenseSection } from "@/components/hr/OperationsModules";
 import { PerformanceSection, LmsSection, EngagementSection, OrgSection, TicketsSection } from "@/components/hr/TalentAndDeskModules";
 import { ReportsSection } from "@/components/hr/ReportsSection";
+import { AuditLogsSection } from "@/components/hr/AuditLogsSection";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -80,6 +81,7 @@ export default function DashboardPage() {
         setTickets(d.tickets || []);
       },
       reports: async () => {},
+      audit: async () => {},
     };
     await map[tab]();
   }, []);
@@ -156,6 +158,7 @@ export default function DashboardPage() {
         {activeTab === "org" && <OrgSection data={orgData} />}
         {activeTab === "tickets" && <TicketsSection tickets={tickets} onRefresh={() => loadTab("tickets")} showToast={showToast} />}
         {activeTab === "reports" && <ReportsSection showToast={showToast} />}
+        {activeTab === "audit" && <AuditLogsSection showToast={showToast} />}
       </main>
       <AiAssistantWidget />
     </div>
