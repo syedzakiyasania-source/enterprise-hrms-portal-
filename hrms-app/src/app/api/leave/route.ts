@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSession, recordAudit } from "@/lib/auth";
+import { sendHrNotificationEmail } from "@/lib/email";
 
 export async function GET() {
   try {
@@ -44,6 +45,12 @@ export async function POST(req: Request) {
     if (!session.employeeId) return NextResponse.json({ error: "No employee profile" }, { status: 400 });
     const body = await req.json();
 
+    const emp = await prisma.employee.findUnique({
+      where: { id: session.employeeId },
+      include: { manager: { select: { email: true, firstName: true } } },
+    });
+    const approverEmail = emp?.manager?.email || (await prisma.user.findFirst({ where: { role: "HR_ADMIN" } }))?.email;
+
     if (body.kind === "COMP_OFF") {
       const rec = await prisma.compOffRecord.create({
         data: {
@@ -54,6 +61,13 @@ export async function POST(req: Request) {
           reason: body.reason,
         },
       });
+      if (approverEmail) {
+        sendHrNotificationEmail(
+          approverEmail,
+          `New Comp-Off Request (${rec.id.slice(-6)})`,
+          `<p><strong>${emp?.firstName} ${emp?.lastName}</strong> submitted a Comp-Off request for <strong>${rec.days} day(s)</strong> (Work Date: ${body.earnedDate}).</p><p>Reason: ${body.reason}</p>`
+        ).catch(() => {});
+      }
       return NextResponse.json({ compOff: rec }, { status: 201 });
     }
 
@@ -67,6 +81,13 @@ export async function POST(req: Request) {
           reason: body.reason,
         },
       });
+      if (approverEmail) {
+        sendHrNotificationEmail(
+          approverEmail,
+          `New WFH Request (${wfh.id.slice(-6)})`,
+          `<p><strong>${emp?.firstName} ${emp?.lastName}</strong> submitted a WFH request (${body.startDate} to ${body.endDate}).</p><p>Reason: ${body.reason}</p>`
+        ).catch(() => {});
+      }
       return NextResponse.json({ wfh }, { status: 201 });
     }
 
@@ -96,6 +117,13 @@ export async function POST(req: Request) {
     ]);
 
     await recordAudit(session.email, "LEAVE_REQUESTED", "LeaveRequest", created.id, { days });
+    if (approverEmail) {
+      sendHrNotificationEmail(
+        approverEmail,
+        `New Leave Request (${created.id.slice(-6)})`,
+        `<p><strong>${emp?.firstName} ${emp?.lastName}</strong> requested <strong>${days} day(s)</strong> of leave (${startDate} to ${endDate}).</p><p>Reason: ${reason}</p>`
+      ).catch(() => {});
+    }
     return NextResponse.json({ request: created }, { status: 201 });
   } catch (e: unknown) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "ERROR" }, { status: 500 });
@@ -109,13 +137,19 @@ export async function PATCH(req: Request) {
 
     if (kind === "WFH") {
       await requireSession(["MANAGER", "HR_ADMIN", "SYS_ADMIN"]);
-      const updated = await prisma.wfhRequest.update({ where: { id }, data: { status: decision } });
+      const updated = await prisma.wfhRequest.update({ where: { id }, data: { status: decision }, include: { employee: { select: { email: true, firstName: true } } } });
+      if (updated.employee?.email) {
+        sendHrNotificationEmail(updated.employee.email, `WFH Request ${decision}`, `<p>Hi ${updated.employee.firstName}, your WFH request (${id.slice(-6)}) has been <strong>${decision}</strong>.</p>`).catch(() => {});
+      }
       return NextResponse.json({ wfh: updated });
     }
 
     if (kind === "COMP_OFF") {
       await requireSession(["MANAGER", "HR_ADMIN", "SYS_ADMIN"]);
-      const updated = await prisma.compOffRecord.update({ where: { id }, data: { status: decision } });
+      const updated = await prisma.compOffRecord.update({ where: { id }, data: { status: decision }, include: { employee: { select: { email: true, firstName: true } } } });
+      if (updated.employee?.email) {
+        sendHrNotificationEmail(updated.employee.email, `Comp-Off Request ${decision}`, `<p>Hi ${updated.employee.firstName}, your Comp-Off request (${id.slice(-6)}) has been <strong>${decision}</strong>.</p>`).catch(() => {});
+      }
       return NextResponse.json({ compOff: updated });
     }
 
@@ -155,6 +189,14 @@ export async function PATCH(req: Request) {
     }
 
     await recordAudit(session.email, `LEAVE_${decision}`, "LeaveRequest", id);
+    const reqEmp = await prisma.employee.findUnique({ where: { id: lr.employeeId }, select: { email: true, firstName: true } });
+    if (reqEmp?.email) {
+      sendHrNotificationEmail(
+        reqEmp.email,
+        `Leave Request ${decision}`,
+        `<p>Hi ${reqEmp.firstName}, your leave request (${id.slice(-6)}) has been <strong>${decision}</strong>.${note ? `<br/>Remarks: ${note}` : ""}</p>`
+      ).catch(() => {});
+    }
     return NextResponse.json({ status: decision });
   } catch (e: unknown) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "ERROR" }, { status: 500 });

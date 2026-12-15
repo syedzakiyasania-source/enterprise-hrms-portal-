@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSession, recordAudit } from "@/lib/auth";
+import { sendHrNotificationEmail } from "@/lib/email";
 
 export async function GET() {
   try {
@@ -82,6 +83,14 @@ export async function POST(req: Request) {
     });
 
     await recordAudit(session.email, "EXPENSE_CLAIM_SUBMITTED", "ExpenseClaim", claim.id, { amount, policyFlags });
+    const finAdmin = await prisma.user.findFirst({ where: { role: "FINANCE_ADMIN" }, select: { email: true } });
+    if (finAdmin?.email) {
+      sendHrNotificationEmail(
+        finAdmin.email,
+        `New Expense Claim ${claimNumber}`,
+        `<p><strong>${session.name || session.email}</strong> submitted Expense Claim <strong>${claimNumber}</strong> for <strong>$${amount}</strong>.${policyFlags ? ` (Flag: ${policyFlags})` : ""}</p>`
+      ).catch(() => {});
+    }
     return NextResponse.json({ claim }, { status: 201 });
   } catch (e: unknown) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "ERROR" }, { status: 500 });
@@ -94,12 +103,18 @@ export async function PATCH(req: Request) {
     const { kind, id, decision } = await req.json();
 
     if (kind === "TRAVEL") {
-      const updated = await prisma.travelRequest.update({ where: { id }, data: { status: decision } });
+      const updated = await prisma.travelRequest.update({ where: { id }, data: { status: decision }, include: { employee: { select: { email: true, firstName: true } } } });
+      if (updated.employee?.email) {
+        sendHrNotificationEmail(updated.employee.email, `Travel Request ${decision}`, `<p>Hi ${updated.employee.firstName}, your travel request to <strong>${updated.destination}</strong> has been <strong>${decision}</strong>.</p>`).catch(() => {});
+      }
       return NextResponse.json({ travelRequest: updated });
     }
 
-    const updated = await prisma.expenseClaim.update({ where: { id }, data: { status: decision } });
+    const updated = await prisma.expenseClaim.update({ where: { id }, data: { status: decision }, include: { employee: { select: { email: true, firstName: true } } } });
     await recordAudit(session.email, `EXPENSE_${decision}`, "ExpenseClaim", id);
+    if (updated.employee?.email) {
+      sendHrNotificationEmail(updated.employee.email, `Expense Claim ${updated.claimNumber} ${decision}`, `<p>Hi ${updated.employee.firstName}, your expense claim <strong>${updated.claimNumber}</strong> ($${updated.totalAmount}) is now <strong>${decision}</strong>.</p>`).catch(() => {});
+    }
     return NextResponse.json({ claim: updated });
   } catch (e: unknown) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "ERROR" }, { status: 500 });
