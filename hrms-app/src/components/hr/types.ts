@@ -1,13 +1,13 @@
 import {
   LayoutDashboard, Users, Calendar, Clock, FileText, Plane,
   Target, GraduationCap, Award, Network, LifeBuoy, UserCog,
-  DollarSign, Home, CalendarCheck
+  DollarSign, Home, CalendarCheck, BarChart3
 } from "lucide-react";
 
 export type TabId =
   | "overview" | "profile" | "employees" | "leave" | "compoff" | "wfh" | "attendance"
   | "payroll" | "tax" | "expense" | "performance" | "lms"
-  | "engagement" | "org" | "tickets";
+  | "engagement" | "org" | "tickets" | "reports";
 
 export const NAV_ITEMS: { id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: "overview", label: "Employee Portal", icon: LayoutDashboard },
@@ -25,4 +25,5 @@ export const NAV_ITEMS: { id: TabId; label: string; icon: React.ComponentType<{ 
   { id: "engagement", label: "Engagement & eNPS", icon: Award },
   { id: "org", label: "Directory & Org Chart", icon: Network },
   { id: "tickets", label: "Service Desk (Tickets)", icon: LifeBuoy },
+  { id: "reports", label: "Reports & Exports", icon: BarChart3 },
 ];

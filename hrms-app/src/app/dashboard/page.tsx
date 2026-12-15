@@ -11,6 +11,7 @@ import { EmployeesSection } from "@/components/hr/EmployeesSection";
 import { LeaveSection, CompOffSection, WfhSection } from "@/components/hr/LeaveModules";
 import { AttendanceSection, PayrollSection, TaxSection, ExpenseSection } from "@/components/hr/OperationsModules";
 import { PerformanceSection, LmsSection, EngagementSection, OrgSection, TicketsSection } from "@/components/hr/TalentAndDeskModules";
+import { ReportsSection } from "@/components/hr/ReportsSection";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -78,6 +79,7 @@ export default function DashboardPage() {
         const d = await fetch("/api/tickets").then((r) => r.json());
         setTickets(d.tickets || []);
       },
+      reports: async () => {},
     };
     await map[tab]();
   }, []);
@@ -153,6 +155,7 @@ export default function DashboardPage() {
         {activeTab === "engagement" && <EngagementSection data={engData} employees={orgData.employees || []} onRefresh={() => loadTab("engagement")} showToast={showToast} />}
         {activeTab === "org" && <OrgSection data={orgData} />}
         {activeTab === "tickets" && <TicketsSection tickets={tickets} onRefresh={() => loadTab("tickets")} showToast={showToast} />}
+        {activeTab === "reports" && <ReportsSection showToast={showToast} />}
       </main>
       <AiAssistantWidget />
     </div>
