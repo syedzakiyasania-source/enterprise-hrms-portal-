@@ -1,9 +1,45 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
+
+const INDIAN_STATES = ["ALL", "Maharashtra", "Karnataka", "Delhi", "Telangana", "Tamil Nadu", "Gujarat", "West Bengal"];
 
 export function LeaveSection({ data, user, onRefresh, showToast }: any) {
   const isApprover = ["MANAGER", "HR_ADMIN", "SYS_ADMIN"].includes(user.role);
+  const isHr = ["HR_ADMIN", "SYS_ADMIN"].includes(user.role);
   const [form, setForm] = useState({ leaveTypeId: "", startDate: "", endDate: "", partialDay: "FULL", reason: "" });
+  const [year, setYear] = useState("2026");
+  const [stateFilter, setStateFilter] = useState("");
+  const [holidays, setHolidays] = useState<any[]>([]);
+  const [holForm, setHolForm] = useState({ name: "", date: "", state: "ALL", holidayType: "NATIONAL" });
+
+  const loadHolidays = useCallback(async () => {
+    const params = new URLSearchParams({ year, ...(stateFilter ? { state: stateFilter } : {}) });
+    const res = await fetch(`/api/holidays?${params.toString()}`);
+    if (res.ok) {
+      const d = await res.json();
+      setHolidays(d.holidays || []);
+    }
+  }, [year, stateFilter]);
+
+  useEffect(() => { loadHolidays(); }, [loadHolidays]);
+
+  async function addHoliday(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/holidays", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(holForm),
+    });
+    const d = await res.json();
+    if (res.ok) { showToast("Holiday added"); setHolForm({ name: "", date: "", state: "ALL", holidayType: "NATIONAL" }); loadHolidays(); }
+    else showToast(d.error || "Failed to add holiday");
+  }
+
+  async function toggleHoliday(id: string, active: boolean) {
+    await fetch("/api/holidays", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, active }) });
+    showToast(active ? "Holiday activated" : "Holiday deactivated");
+    loadHolidays();
+  }
 
   async function submitLeave(e: React.FormEvent) {
     e.preventDefault();
@@ -73,6 +109,56 @@ export function LeaveSection({ data, user, onRefresh, showToast }: any) {
             ))}
           </tbody>
         </table>
+      </div>
+
+      {/* State-wise Holiday Calendar */}
+      <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-semibold text-slate-900">State-wise Holiday Calendar ({year})</h2>
+          <div className="flex gap-2">
+            <select value={year} onChange={(e) => setYear(e.target.value)} className="px-3 py-1.5 rounded-xl border text-xs bg-white">
+              <option value="2026">2026</option><option value="2027">2027</option>
+            </select>
+            {isApprover && (
+              <select value={stateFilter} onChange={(e) => setStateFilter(e.target.value)} className="px-3 py-1.5 rounded-xl border text-xs bg-white">
+                <option value="">All States</option>
+                {INDIAN_STATES.map((s) => <option key={s} value={s}>{s === "ALL" ? "National (ALL)" : s}</option>)}
+              </select>
+            )}
+          </div>
+        </div>
+
+        {isHr && (
+          <form onSubmit={addHoliday} className="grid grid-cols-1 md:grid-cols-5 gap-2">
+            <input required placeholder="Holiday Name" value={holForm.name} onChange={(e) => setHolForm({ ...holForm, name: e.target.value })} className="px-3 py-2 rounded-xl border text-xs" />
+            <input type="date" required value={holForm.date} onChange={(e) => setHolForm({ ...holForm, date: e.target.value })} className="px-3 py-2 rounded-xl border text-xs" />
+            <select value={holForm.state} onChange={(e) => setHolForm({ ...holForm, state: e.target.value })} className="px-3 py-2 rounded-xl border text-xs bg-white">
+              {INDIAN_STATES.map((s) => <option key={s} value={s}>{s === "ALL" ? "National (ALL)" : s}</option>)}
+            </select>
+            <select value={holForm.holidayType} onChange={(e) => setHolForm({ ...holForm, holidayType: e.target.value })} className="px-3 py-2 rounded-xl border text-xs bg-white">
+              <option value="NATIONAL">National</option><option value="STATE_PUBLIC">State Public</option><option value="OPTIONAL">Optional / Restricted</option>
+            </select>
+            <button type="submit" className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Add Holiday</button>
+          </form>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          {holidays.length === 0 ? (
+            <div className="text-xs text-slate-400 col-span-3">No holidays configured for this selection.</div>
+          ) : holidays.map((h: any) => (
+            <div key={h.id} className={`p-3 rounded-xl border text-xs flex items-center justify-between ${h.active ? "bg-slate-50" : "bg-rose-50 opacity-60"}`}>
+              <div>
+                <div className="font-semibold text-slate-900">{h.name}</div>
+                <div className="text-slate-500">{h.date.slice(0, 10)} • {h.state || "ALL"} • {h.holidayType}</div>
+              </div>
+              {isHr && (
+                <button onClick={() => toggleHoliday(h.id, !h.active)} className="px-2 py-1 rounded border bg-white text-[11px]">
+                  {h.active ? "Deactivate" : "Activate"}
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

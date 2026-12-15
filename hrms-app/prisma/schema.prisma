@@ -70,6 +70,7 @@ model Location {
   legalEntity   LegalEntity @relation(fields: [legalEntityId], references: [id])
   code          String
   name          String
+  state         String?
   address       String?
   latitude      Float?
   longitude     Float?
@@ -292,9 +293,13 @@ model Holiday {
   id            String      @id @default(auto()) @map("_id") @db.ObjectId
   legalEntityId String      @db.ObjectId
   legalEntity   LegalEntity @relation(fields: [legalEntityId], references: [id])
+  locationId    String?     @db.ObjectId
+  state         String?
+  year          Int         @default(2026)
   date          DateTime
   name          String
-  holidayType   String      @default("PUBLIC")
+  holidayType   String      @default("NATIONAL")
+  active        Boolean     @default(true)
 }
 
 model CompOffRecord {
