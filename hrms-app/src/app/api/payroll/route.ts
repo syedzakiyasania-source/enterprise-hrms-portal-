@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSession, recordAudit } from "@/lib/auth";
+import { payrollStructureSchema, handleApiError } from "@/lib/validation";
 
 export async function GET() {
   try {
@@ -39,14 +40,8 @@ export async function POST(req: Request) {
     const body = await req.json();
 
     if (body.kind === "STRUCTURE") {
-      const basicSalary = Number(body.basicSalary || 0);
-      const hra = Number(body.hra || 0);
-      const allowances = Number(body.allowances || 0);
-      const otherEarnings = Number(body.otherEarnings || 0);
-      const pfDeduction = Number(body.pfDeduction || 0);
-      const professionalTax = Number(body.professionalTax || 0);
-      const tds = Number(body.tds || 0);
-      const otherDeductions = Number(body.otherDeductions || 0);
+      const parsed = payrollStructureSchema.parse(body);
+      const { basicSalary, hra, allowances, otherEarnings, pfDeduction, professionalTax, tds, otherDeductions } = parsed;
 
       const grossSalary = basicSalary + hra + allowances + otherEarnings;
       const totalDeductions = pfDeduction + professionalTax + tds + otherDeductions;
@@ -108,7 +103,6 @@ export async function POST(req: Request) {
     await recordAudit(session.email, "PAYROLL_PROCESSED", "PayrollRun", month, { count: processed.length });
     return NextResponse.json({ processedCount: processed.length, runs: processed }, { status: 201 });
   } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : "ERROR";
-    return NextResponse.json({ error: msg }, { status: msg === "UNAUTHORIZED" ? 403 : 500 });
+    return handleApiError(e);
   }
 }

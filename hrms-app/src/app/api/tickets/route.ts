@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSession, recordAudit } from "@/lib/auth";
 import { sendHrNotificationEmail } from "@/lib/email";
+import { ticketCreateSchema, handleApiError } from "@/lib/validation";
 
 export async function GET() {
   try {
@@ -28,7 +29,7 @@ export async function POST(req: Request) {
   try {
     const session = await requireSession();
     if (!session.employeeId) return NextResponse.json({ error: "No employee profile" }, { status: 400 });
-    const { service, category, subject, description, priority } = await req.json();
+    const { service, category, subject, description, priority } = ticketCreateSchema.parse(await req.json());
 
     const ticketNumber = `TKT-${Date.now().toString().slice(-6)}`;
     const ticket = await prisma.ticket.create({
@@ -53,7 +54,7 @@ export async function POST(req: Request) {
     }
     return NextResponse.json({ ticket }, { status: 201 });
   } catch (e: unknown) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "ERROR" }, { status: 500 });
+    return handleApiError(e);
   }
 }
 
@@ -92,6 +93,6 @@ export async function PATCH(req: Request) {
 
     return NextResponse.json({ ok: true });
   } catch (e: unknown) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "ERROR" }, { status: 500 });
+    return handleApiError(e);
   }
 }
