@@ -1,10 +1,20 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Plus, RefreshCw } from "lucide-react";
 
 export function EmployeesSection({ employees, user, onRefresh, showToast }: any) {
   const isAdmin = ["HR_ADMIN", "SYS_ADMIN"].includes(user.role);
   const [form, setForm] = useState({ firstName: "", lastName: "", email: "", designation: "" });
+  const [lifecycle, setLifecycle] = useState<{ history: any[]; offboardings: any[] }>({ history: [], offboardings: [] });
+  const [promoForm, setPromoForm] = useState({ employeeId: "", changeType: "PROMOTION", newValue: "", reason: "" });
+  const [exitForm, setExitForm] = useState({ employeeId: "", exitType: "RESIGNATION", lastWorkingDay: "", reason: "" });
+
+  const loadLifecycle = useCallback(async () => {
+    const res = await fetch("/api/lifecycle");
+    if (res.ok) setLifecycle(await res.json());
+  }, []);
+
+  useEffect(() => { loadLifecycle(); }, [loadLifecycle]);
 
   async function createEmployee(e: React.FormEvent) {
     e.preventDefault();
@@ -48,6 +58,37 @@ export function EmployeesSection({ employees, user, onRefresh, showToast }: any)
     });
     if (res.ok) { showToast("Role updated"); onRefresh(); }
     else showToast("Failed to update role");
+  }
+
+  async function submitPromo(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/lifecycle", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...promoForm, employeeId: promoForm.employeeId || employees[0]?.id }),
+    });
+    if (res.ok) { showToast("Employment history recorded"); setPromoForm({ employeeId: "", changeType: "PROMOTION", newValue: "", reason: "" }); loadLifecycle(); onRefresh(); }
+    else showToast("Failed to record history");
+  }
+
+  async function submitExit(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/lifecycle", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "OFFBOARDING", ...exitForm, employeeId: isAdmin ? (exitForm.employeeId || employees[0]?.id) : undefined }),
+    });
+    if (res.ok) { showToast("Offboarding initiated"); setExitForm({ employeeId: "", exitType: "RESIGNATION", lastWorkingDay: "", reason: "" }); loadLifecycle(); }
+    else showToast("Failed to initiate offboarding");
+  }
+
+  async function toggleClearance(id: string, field: string, val: boolean | string) {
+    const res = await fetch("/api/lifecycle", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, [field]: val }),
+    });
+    if (res.ok) { showToast("Offboarding updated"); loadLifecycle(); onRefresh(); }
   }
 
   return (
@@ -108,6 +149,72 @@ export function EmployeesSection({ employees, user, onRefresh, showToast }: any)
           </tbody>
         </table>
       </div>
+
+      {/* Employment History & Offboarding */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {isAdmin && (
+          <form onSubmit={submitPromo} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+            <h2 className="font-semibold text-sm uppercase text-slate-500">Record Promotion / Transfer</h2>
+            <div className="grid grid-cols-2 gap-2">
+              <select value={promoForm.employeeId} onChange={(e) => setPromoForm({ ...promoForm, employeeId: e.target.value })} className="px-3 py-2 rounded-xl border text-xs">
+                {employees.map((emp: any) => <option key={emp.id} value={emp.id}>{emp.firstName} {emp.lastName}</option>)}
+              </select>
+              <select value={promoForm.changeType} onChange={(e) => setPromoForm({ ...promoForm, changeType: e.target.value })} className="px-3 py-2 rounded-xl border text-xs">
+                <option value="PROMOTION">Promotion</option><option value="TRANSFER">Transfer</option><option value="MANAGER_CHANGE">Manager Change</option>
+              </select>
+              <input required placeholder="New Designation / Dept" value={promoForm.newValue} onChange={(e) => setPromoForm({ ...promoForm, newValue: e.target.value })} className="px-3 py-2 rounded-xl border text-xs" />
+              <input required placeholder="Reason" value={promoForm.reason} onChange={(e) => setPromoForm({ ...promoForm, reason: e.target.value })} className="px-3 py-2 rounded-xl border text-xs" />
+            </div>
+            <button type="submit" className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Save History</button>
+          </form>
+        )}
+
+        <form onSubmit={submitExit} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+          <h2 className="font-semibold text-sm uppercase text-slate-500">Initiate Offboarding / Resignation</h2>
+          <div className="grid grid-cols-2 gap-2">
+            {isAdmin && (
+              <select value={exitForm.employeeId} onChange={(e) => setExitForm({ ...exitForm, employeeId: e.target.value })} className="px-3 py-2 rounded-xl border text-xs">
+                {employees.map((emp: any) => <option key={emp.id} value={emp.id}>{emp.firstName} {emp.lastName}</option>)}
+              </select>
+            )}
+            <input type="date" required value={exitForm.lastWorkingDay} onChange={(e) => setExitForm({ ...exitForm, lastWorkingDay: e.target.value })} className="px-3 py-2 rounded-xl border text-xs" />
+            <input required placeholder="Exit Reason" value={exitForm.reason} onChange={(e) => setExitForm({ ...exitForm, reason: e.target.value })} className="px-3 py-2 rounded-xl border text-xs col-span-2" />
+          </div>
+          <button type="submit" className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold">Initiate Exit</button>
+        </form>
+      </div>
+
+      {lifecycle.offboardings.length > 0 && (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+          <table className="w-full text-xs text-left">
+            <thead className="bg-slate-50 border-b uppercase text-slate-500">
+              <tr><th className="p-3">Employee</th><th className="p-3">LWD</th><th className="p-3">Clearances (KT / Assets / IT / HR / Fin)</th><th className="p-3">Status</th>{isAdmin && <th className="p-3">Action</th>}</tr>
+            </thead>
+            <tbody className="divide-y">
+              {lifecycle.offboardings.map((o: any) => (
+                <tr key={o.id}>
+                  <td className="p-3 font-medium">{o.employee?.firstName} {o.employee?.lastName}</td>
+                  <td className="p-3">{o.lastWorkingDay.slice(0, 10)}</td>
+                  <td className="p-3 space-x-2">
+                    {["ktDone", "assetsReturned", "itRevoked", "hrCleared", "financeCleared"].map((f) => (
+                      <label key={f} className="inline-flex items-center gap-1">
+                        <input type="checkbox" checked={o[f]} disabled={!isAdmin} onChange={(e) => toggleClearance(o.id, f, e.target.checked)} />
+                        <span>{f.replace(/Done|Returned|Revoked|Cleared/, "")}</span>
+                      </label>
+                    ))}
+                  </td>
+                  <td className="p-3"><span className="px-2 py-0.5 rounded-full bg-slate-100">{o.status}</span></td>
+                  {isAdmin && (
+                    <td className="p-3">
+                      {o.status !== "COMPLETED" && <button onClick={() => toggleClearance(o.id, "status", "COMPLETED")} className="px-2 py-1 rounded bg-emerald-600 text-white">Complete Exit</button>}
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

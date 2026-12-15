@@ -148,6 +148,42 @@ model Employee {
   ticketsAssigned   Ticket[]            @relation("TicketAssignee")
   salaryStructure   SalaryStructure?
   payrollRuns       PayrollRun[]
+  employmentHistory EmploymentHistory[]
+  offboarding       OffboardingRecord?
+}
+
+model EmploymentHistory {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  employeeId    String   @db.ObjectId
+  employee      Employee @relation(fields: [employeeId], references: [id])
+  changeType    String   // JOINED, PROMOTION, TRANSFER, MANAGER_CHANGE, STATUS_CHANGE, EXIT
+  effectiveDate DateTime
+  previousValue String?
+  newValue      String?
+  reason        String?
+  changedBy     String
+  createdAt     DateTime @default(now())
+}
+
+model OffboardingRecord {
+  id                 String   @id @default(auto()) @map("_id") @db.ObjectId
+  employeeId         String   @unique @db.ObjectId
+  employee           Employee @relation(fields: [employeeId], references: [id])
+  exitType           String   // RESIGNATION, TERMINATION
+  initiatedAt        DateTime @default(now())
+  lastWorkingDay     DateTime
+  noticeDays         Int      @default(30)
+  reason             String
+  status             String   @default("INITIATED") // INITIATED, APPROVED, CLEARANCE_IN_PROGRESS, COMPLETED, CANCELLED
+  ktDone             Boolean  @default(false)
+  assetsReturned     Boolean  @default(false)
+  itRevoked          Boolean  @default(false)
+  hrCleared          Boolean  @default(false)
+  financeCleared     Boolean  @default(false)
+  settlementStatus   String   @default("PENDING") // PENDING, PROCESSED
+  exitInterviewNotes String?
+  initiatedBy        String
+  updatedAt          DateTime @updatedAt
 }
 
 model SalaryStructure {
