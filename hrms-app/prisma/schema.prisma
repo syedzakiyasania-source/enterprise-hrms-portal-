@@ -663,3 +663,16 @@ model AuditEvent {
   metadataJson  String?
   occurredAt    DateTime @default(now())
 }
+
+model StoredFile {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  ownerEmployeeId String   @db.ObjectId
+  module          String   // EXPENSE, TRAVEL, TAX, ONBOARDING, ATTENDANCE
+  originalName    String
+  mimeType        String
+  sizeBytes       Int
+  storageProvider String   // VERCEL_BLOB, LOCAL
+  storageKey      String
+  uploadedBy      String
+  createdAt       DateTime @default(now())
+}

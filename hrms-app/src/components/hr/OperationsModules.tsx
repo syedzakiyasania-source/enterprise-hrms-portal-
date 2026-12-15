@@ -178,6 +178,29 @@ export function ExpenseSection({ data, user, onRefresh, showToast }: any) {
   const isFinance = ["FINANCE_ADMIN", "SYS_ADMIN"].includes(user.role);
   const [travelForm, setTravelForm] = useState({ destination: "", startDate: "", endDate: "", purpose: "", clientVisited: "", travelMode: "Flight", accommodation: "", estimatedAmount: "", supportingDocName: "" });
   const [claimForm, setClaimForm] = useState({ expenseDate: "", category: "TRAVEL", merchant: "", description: "", clientDetails: "", amount: "", receiptName: "" });
+  const [uploading, setUploading] = useState(false);
+
+  async function uploadFile(file: File, moduleName: "TRAVEL" | "EXPENSE"): Promise<string | null> {
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("module", moduleName);
+      const res = await fetch("/api/files", { method: "POST", body: fd });
+      const d = await res.json();
+      if (!res.ok) {
+        showToast(d.error || "File upload failed");
+        return null;
+      }
+      showToast(`Uploaded ${d.originalName}`);
+      return d.downloadUrl;
+    } catch {
+      showToast("File upload error");
+      return null;
+    } finally {
+      setUploading(false);
+    }
+  }
 
   async function submitTravel(e: React.FormEvent) {
     e.preventDefault();
@@ -220,7 +243,12 @@ export function ExpenseSection({ data, user, onRefresh, showToast }: any) {
           </select>
           <input placeholder="Accommodation Details" value={travelForm.accommodation} onChange={(e) => setTravelForm({ ...travelForm, accommodation: e.target.value })} className="px-3 py-2 rounded-xl border text-sm" />
           <input required type="number" placeholder="Estimated Expenses (USD)" value={travelForm.estimatedAmount} onChange={(e) => setTravelForm({ ...travelForm, estimatedAmount: e.target.value })} className="px-3 py-2 rounded-xl border text-sm" />
-          <input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setTravelForm({ ...travelForm, supportingDocName: e.target.files?.[0]?.name || "" })} className="px-3 py-1.5 rounded-xl border text-xs" />
+          <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" disabled={uploading} onChange={async (e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            const url = await uploadFile(f, "TRAVEL");
+            if (url) setTravelForm((prev) => ({ ...prev, supportingDocName: url }));
+          }} className="px-3 py-1.5 rounded-xl border text-xs" />
         </div>
         <button type="submit" className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold">Submit Travel Request</button>
       </form>
@@ -262,7 +290,12 @@ export function ExpenseSection({ data, user, onRefresh, showToast }: any) {
           <input required placeholder="Expense Description" value={claimForm.description} onChange={(e) => setClaimForm({ ...claimForm, description: e.target.value })} className="px-3 py-2 rounded-xl border text-sm" />
           <input placeholder="Company / Client Details" value={claimForm.clientDetails} onChange={(e) => setClaimForm({ ...claimForm, clientDetails: e.target.value })} className="px-3 py-2 rounded-xl border text-sm" />
           <input required type="number" placeholder="Amount (USD)" value={claimForm.amount} onChange={(e) => setClaimForm({ ...claimForm, amount: e.target.value })} className="px-3 py-2 rounded-xl border text-sm" />
-          <input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setClaimForm({ ...claimForm, receiptName: e.target.files?.[0]?.name || "" })} className="px-3 py-1.5 rounded-xl border text-xs md:col-span-2" />
+          <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" disabled={uploading} onChange={async (e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            const url = await uploadFile(f, "EXPENSE");
+            if (url) setClaimForm((prev) => ({ ...prev, receiptName: url }));
+          }} className="px-3 py-1.5 rounded-xl border text-xs md:col-span-2" />
           <button type="submit" className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold">Submit Expense Claim</button>
         </div>
       </form>
